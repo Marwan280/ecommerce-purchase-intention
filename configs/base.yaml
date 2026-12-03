@@ -1,0 +1,28 @@
+dataset:
+  raw_path: data/raw/online_shoppers_intention.csv
+  target: Revenue
+split:
+  seed: 323
+  validation_fraction: 0.20
+  test_fraction: 0.20
+experiment_seed: 42
+models:
+  logistic_regression:
+    C: 1.0
+    max_iter: 1000
+    class_weight: null
+  decision_tree:
+    max_depth: null
+    min_samples_leaf: 1
+    class_weight: null
+  random_forest:
+    n_estimators: 100
+    max_depth: null
+    min_samples_leaf: 1
+    class_weight: null
+segmentation:
+  candidate_k: [2, 3, 4, 5, 6, 7, 8]
+  n_init: 10
+artifacts:
+  purchase_pipeline: artifacts/purchase_pipeline.joblib
+  segment_pipeline: artifacts/segment_pipeline.joblib

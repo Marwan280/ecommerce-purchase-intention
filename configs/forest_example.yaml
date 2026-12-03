@@ -1,0 +1,5 @@
+# Example experiment override. The dataset, split and other models keep their settings.
+experiment_seed: 17
+models:
+  random_forest:
+    n_estimators: 200
