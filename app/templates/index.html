@@ -3,66 +3,115 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>E-Commerce Purchase Prediction</title>
+  <title>Purchase Prediction | Commerce Analytics</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
 </head>
 <body>
-  <header class="site-header">
-    <div class="wrap">
-      <span class="course">AIE323 · Project 6</span>
-      <h1>Purchase prediction</h1>
-      <p>Enter a recorded browsing session to estimate purchase likelihood and identify its visitor segment.</p>
+  <header class="app-bar">
+    <div class="shell app-bar-inner">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Commerce Analytics</span>
+      </a>
+      <span class="status{{ ' status-ready' if ready }}">
+        {{ "Scoring available" if ready else "Validation mode" }}
+      </span>
     </div>
   </header>
-  <main class="wrap workspace">
-    <form class="card session" method="post" action="{{ url_for('index') }}">
-      <h2>Session details</h2>
-      {% for title, fields in groups.items() %}
-        <fieldset>
-          <legend>{{ title }}</legend>
-          <div class="fields">
-            {% for name, label in fields.items() %}
-              <div class="field">
-                <label for="{{ name }}">{{ label }}</label>
-                {% if name in choices %}
-                  <select id="{{ name }}" name="{{ name }}" required>
-                    {% for value, option_label in choices[name].items() %}
-                      <option value="{{ value }}"{% if values.get(name) == value %} selected{% endif %}>{{ option_label }}</option>
-                    {% endfor %}
-                  </select>
-                {% else %}
-                  <input id="{{ name }}" name="{{ name }}" type="number" required
-                         value="{{ values.get(name, '') }}"
-                         min="{{ 1 if name in category_codes else 0 }}"
-                         step="{{ '1' if name in integer_columns else 'any' }}"
-                         {% if name in rate_columns %}max="1"{% endif %}>
-                {% endif %}
+
+  <main class="shell">
+    <div class="page-heading">
+      <h1>Purchase prediction</h1>
+      <p>Estimate purchase likelihood and identify the visitor segment for a recorded browsing session.</p>
+    </div>
+
+    <div class="workspace">
+      <form class="card session" method="post" action="{{ url_for('index') }}#results">
+        <header class="card-heading">
+          <h2>Session inputs</h2>
+        </header>
+
+        <div class="form-body">
+          {% for title, fields in groups.items() %}
+            <fieldset>
+              <legend>{{ title }}</legend>
+              {% if title == "Session metrics" %}
+                <p class="field-note" id="rate-note">Enter each metric as a decimal between 0 and 1.</p>
+              {% elif title == "Device and acquisition" %}
+                <p class="field-note" id="code-note">Use the category codes in the source session record.</p>
+              {% endif %}
+              <div class="fields{% if fields | length == 3 %} fields-three{% endif %}">
+                {% for name, label in fields.items() %}
+                  <div class="field">
+                    <label for="{{ name }}">{{ label }}</label>
+                    {% if name in choices %}
+                      <select id="{{ name }}" name="{{ name }}" required>
+                        {% for value, option_label in choices[name].items() %}
+                          <option value="{{ value }}"{% if values.get(name) == value %} selected{% endif %}>{{ option_label }}</option>
+                        {% endfor %}
+                      </select>
+                    {% else %}
+                      <input id="{{ name }}" name="{{ name }}" type="number" required
+                             value="{{ values.get(name, '') }}"
+                             min="{{ 1 if name in category_codes else 0 }}"
+                             step="{{ '1' if name in integer_columns else 'any' }}"
+                             inputmode="{{ 'numeric' if name in integer_columns else 'decimal' }}"
+                             {% if name in rate_columns %}max="1" aria-describedby="rate-note"
+                             {% elif name in category_codes %}aria-describedby="code-note"{% endif %}>
+                    {% endif %}
+                  </div>
+                {% endfor %}
               </div>
-            {% endfor %}
-          </div>
-        </fieldset>
-      {% endfor %}
-      <button type="submit">{{ "Score session" if ready else "Validate session" }}</button>
-    </form>
-    <section class="card results" aria-labelledby="results-title">
-      <h2 id="results-title">Results</h2>
-      {% if error %}
-        <p class="feedback error" role="alert">{{ error }}</p>
-      {% elif result %}
-        <dl aria-live="polite">
-          <dt>Purchase probability</dt>
-          <dd>{{ result.probability }}</dd>
-          <dt>Visitor segment ID</dt>
-          <dd>{{ result.segment }}</dd>
-        </dl>
-      {% elif message %}
-        <p class="feedback success" role="status">{{ message }}</p>
-      {% elif ready %}
-        <p>Submit the session to see the purchase probability and visitor segment.</p>
-      {% else %}
-        <p>Scoring will be available once both fitted pipelines are installed. You can validate a session now.</p>
-      {% endif %}
-    </section>
+            </fieldset>
+          {% endfor %}
+        </div>
+
+        <footer class="form-actions">
+          <a class="reset" href="{{ url_for('index') }}">Reset inputs</a>
+          <button type="submit">{{ "Score session" if ready else "Validate session" }}</button>
+        </footer>
+      </form>
+
+      <section class="card results" id="results" aria-labelledby="results-title" tabindex="-1">
+        <header class="card-heading">
+          <h2 id="results-title">Analysis results</h2>
+        </header>
+        <div class="results-body">
+          {% if error %}
+            <p class="feedback feedback-error" role="alert">{{ error }}</p>
+          {% elif message %}
+            <p class="feedback feedback-success" role="status">{{ message }}</p>
+          {% elif result %}
+            <div class="sr-only" role="status">Session scored successfully.</div>
+          {% elif ready %}
+            <p class="result-note">Submit a session to see its results.</p>
+          {% else %}
+            <p class="result-note">Scoring will be available once both models are connected.</p>
+          {% endif %}
+
+          <dl class="metrics">
+            <div class="metric">
+              <dt>Purchase probability</dt>
+              {% if result %}
+                <dd>{{ result.probability }}</dd>
+              {% else %}
+                <dd class="metric-pending"><span aria-hidden="true">—</span><span class="sr-only">Pending</span></dd>
+              {% endif %}
+              <dd class="metric-description">Estimated chance that the session ends in a purchase.</dd>
+            </div>
+            <div class="metric">
+              <dt>Visitor segment</dt>
+              {% if result %}
+                <dd>{{ result.segment }}</dd>
+              {% else %}
+                <dd class="metric-pending"><span aria-hidden="true">—</span><span class="sr-only">Pending</span></dd>
+              {% endif %}
+              <dd class="metric-description">Group assigned from similar browsing behavior.</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+    </div>
   </main>
 </body>
 </html>

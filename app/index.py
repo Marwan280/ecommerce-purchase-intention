@@ -27,14 +27,16 @@ FIELD_GROUPS = {
         "ExitRates": "Exit rate",
         "SpecialDay": "Special day proximity",
     },
-    "Visitor context": {
+    "Visit context": {
         "Month": "Month",
+        "VisitorType": "Visitor type",
+        "Weekend": "Day type",
+    },
+    "Device and acquisition": {
         "OperatingSystems": "Operating system code",
         "Browser": "Browser code",
         "Region": "Region code",
         "TrafficType": "Traffic source code",
-        "VisitorType": "Visitor type",
-        "Weekend": "Day type",
     },
 }
 FORM_CHOICES = {

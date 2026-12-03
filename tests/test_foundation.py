@@ -151,7 +151,9 @@ class FoundationTests(unittest.TestCase):
                 valid = client.post("/", data=payload)
                 self.assertEqual(valid.status_code, 200)
                 self.assertIn(b"Session inputs are valid", valid.data)
-                self.assertNotIn(b"Purchase probability", valid.data)
+                self.assertIn(b'class="metric-pending"', valid.data)
+                self.assertNotIn(b"Project 6", valid.data)
+                self.assertNotIn(b"AIE323", valid.data)
 
                 for overrides in ({"ExitRates": "1.1"}, {"ProductRelated": "2.5"}, {"Weekend": "maybe"}):
                     with self.subTest(overrides=overrides):
