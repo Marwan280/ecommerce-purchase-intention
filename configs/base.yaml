@@ -2,9 +2,14 @@ dataset:
   raw_path: data/raw/online_shoppers_intention.csv
   target: Revenue
 split:
-  seed: 323
-  validation_fraction: 0.20
-  test_fraction: 0.20
+  seed: 42
+  validation_fraction: 0.15
+  test_fraction: 0.15
+preprocessing:
+  drop_duplicates: true
+  log_transform_skewed: true
+  scaler_type: robust
+  include_page_values: true
 experiment_seed: 42
 models:
   logistic_regression:

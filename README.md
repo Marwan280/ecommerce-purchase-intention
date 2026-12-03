@@ -2,7 +2,7 @@
 
 AIE323 Data Mining · Project 6
 
-We study which browsing behaviors are associated with purchase, compare three classifiers, and use K-Means to profile browsing sessions. Our application uses Flask with a server-rendered form. The repository currently contains the shared foundation, including raw CSV checks, fixed splitting, estimator factories, an inference contract, and a local app that enables scoring when both fitted pipelines are present. Preprocessing, experiment results, segment profiles, interactive charts, the bonus features, and the final scoring deployment are pending team work.
+We study which browsing behaviors are associated with purchase, compare three classifiers, and use K-Means to profile browsing sessions. Our application uses Flask with a server-rendered form. The repository includes CSV validation, preprocessing, fixed splitting, estimator factories, an inference contract, and a local app that enables scoring when both fitted pipelines are present. Experiment results, segment profiles, interactive charts, the bonus features, and the final scoring deployment are pending team work.
 
 ## Local setup
 
@@ -40,7 +40,7 @@ Download the UCI dataset and extract `online_shoppers_intention.csv` to `data/ra
 
 ## First handoff
 
-Member 1 shares the raw CSV checksum and audit with Member 3. Member 3 confirms timing and eligible inputs with Members 2, 4, 5, and 6, then publishes the cleaned row IDs, fixed split indices, input columns, and reusable preprocessing interface. Members 1 and 2 can start the audit and development-only EDA while the app and model owners review that contract. [Team ownership](docs/team_ownership.md).
+Generate the audit, split manifest and offline preprocessing bundle from the shared CSV. Use the resulting train and validation IDs for development and fit each app-bound model on the 16-field session schema. [Member 3 preprocessing](docs/architecture.md#member-3-preprocessing) · [Team ownership](docs/team_ownership.md).
 
 ## Workflow and evidence
 
