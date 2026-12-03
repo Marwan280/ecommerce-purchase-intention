@@ -32,7 +32,7 @@ Open `http://127.0.0.1:5000`. The form validates sessions before models are avai
 
 Connect the GitHub repository to a Vercel project, using this repository root and the Flask preset. Vercel loads the Flask application from `app/index.py` and uses Python 3.12. Push a feature branch and open a pull request to verify the Preview. Set the production branch to `main` so each merge to `main` deploys the reviewed revision. Check the page, stylesheet, and form submission on the Preview before merging. [Vercel Flask setup](https://vercel.com/docs/frameworks/backend/flask).
 
-Preview deployments can validate sessions while the model artifacts are pending. Before the course demo, provision both reviewed pipelines and matching segment profiles in the deployment environment. Then verify a real prediction and segment assignment and check that the final URL is accessible signed out. [Artifact handoff](artifacts/README.md).
+[Current Vercel deployment](https://ecommerce-purchase-intention.vercel.app) validates sessions while the model artifacts are pending. The repository pins the Flask framework preset in `vercel.json`. Before the course demo, provision both reviewed pipelines and matching segment profiles in the deployment environment. Then verify a real prediction and segment assignment and check that the final URL is accessible signed out. [Artifact handoff](artifacts/README.md).
 
 ## Dataset setup
 
