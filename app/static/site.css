@@ -1,0 +1,81 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  color: #17252c;
+  background: #f0f4f5;
+  --line: #dce5e8;
+  --muted: #475e67;
+  --accent: #08665b;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+.wrap { width: min(70rem, calc(100% - 2rem)); margin-inline: auto; }
+.site-header { background: #173a3c; color: #fff; padding: 2.5rem 0 2.75rem; }
+.course { color: #b2e2d9; font-size: 0.875rem; font-weight: 600; }
+h1 { margin: 0.4rem 0 0.65rem; font-size: clamp(2rem, 5vw, 3.4rem); line-height: 1.05; }
+.site-header p { max-width: 44rem; margin: 0; color: #e3eeed; line-height: 1.55; }
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(14rem, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+  padding-block: 1.5rem 3rem;
+}
+
+.card {
+  background: #fff;
+  padding: clamp(1rem, 3vw, 1.65rem);
+  border: 1px solid var(--line);
+  border-radius: 0.8rem;
+}
+
+h2 { margin: 0 0 1rem; font-size: 1.3rem; }
+fieldset { min-width: 0; margin: 0 0 1.55rem; padding: 0; border: 0; }
+legend { width: 100%; padding: 0.15rem 0 0.5rem; margin-bottom: 0.8rem; border-bottom: 1px solid var(--line); font-weight: 600; }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem 1rem; }
+.field { min-width: 0; }
+label { display: block; margin-bottom: 0.3rem; font-size: 0.9rem; font-weight: 500; }
+
+input, select {
+  width: 100%;
+  min-height: 2.55rem;
+  border: 1px solid #b0c0c6;
+  border-radius: 0.4rem;
+  padding: 0.45rem 0.6rem;
+  color: inherit;
+  background: #fff;
+  font: inherit;
+}
+
+button {
+  border: 0;
+  padding: 0.72rem 1rem;
+  border-radius: 0.45rem;
+  background: var(--accent);
+  color: #fff;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+button:hover { background: #07574e; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 3px solid #299f91; outline-offset: 2px; }
+.results p { margin: 0; color: var(--muted); line-height: 1.55; }
+.results .feedback { padding: 0.8rem; border-radius: 0.45rem; }
+.results .error { color: #8a241e; background: #fff0ec; }
+.results .success { color: #155c43; background: #eaf6ee; }
+dl { margin: 0; }
+dt { font-size: 0.9rem; color: var(--muted); }
+dd { margin: 0.1rem 0 0.95rem; font-size: 2rem; font-weight: 700; color: var(--accent); }
+dd:last-child { margin-bottom: 0; }
+
+@media (max-width: 46rem) {
+  .workspace { grid-template-columns: 1fr; }
+  .results { grid-row: 1; }
+}
+
+@media (max-width: 28rem) {
+  .fields { grid-template-columns: 1fr; }
+}

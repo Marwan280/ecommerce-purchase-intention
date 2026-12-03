@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>E-Commerce Purchase Prediction</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap">
+      <span class="course">AIE323 · Project 6</span>
+      <h1>Purchase prediction</h1>
+      <p>Enter a recorded browsing session to estimate purchase likelihood and identify its visitor segment.</p>
+    </div>
+  </header>
+  <main class="wrap workspace">
+    <form class="card session" method="post" action="{{ url_for('index') }}">
+      <h2>Session details</h2>
+      {% for title, fields in groups.items() %}
+        <fieldset>
+          <legend>{{ title }}</legend>
+          <div class="fields">
+            {% for name, label in fields.items() %}
+              <div class="field">
+                <label for="{{ name }}">{{ label }}</label>
+                {% if name in choices %}
+                  <select id="{{ name }}" name="{{ name }}" required>
+                    {% for value, option_label in choices[name].items() %}
+                      <option value="{{ value }}"{% if values.get(name) == value %} selected{% endif %}>{{ option_label }}</option>
+                    {% endfor %}
+                  </select>
+                {% else %}
+                  <input id="{{ name }}" name="{{ name }}" type="number" required
+                         value="{{ values.get(name, '') }}"
+                         min="{{ 1 if name in category_codes else 0 }}"
+                         step="{{ '1' if name in integer_columns else 'any' }}"
+                         {% if name in rate_columns %}max="1"{% endif %}>
+                {% endif %}
+              </div>
+            {% endfor %}
+          </div>
+        </fieldset>
+      {% endfor %}
+      <button type="submit">{{ "Score session" if ready else "Validate session" }}</button>
+    </form>
+    <section class="card results" aria-labelledby="results-title">
+      <h2 id="results-title">Results</h2>
+      {% if error %}
+        <p class="feedback error" role="alert">{{ error }}</p>
+      {% elif result %}
+        <dl aria-live="polite">
+          <dt>Purchase probability</dt>
+          <dd>{{ result.probability }}</dd>
+          <dt>Visitor segment ID</dt>
+          <dd>{{ result.segment }}</dd>
+        </dl>
+      {% elif message %}
+        <p class="feedback success" role="status">{{ message }}</p>
+      {% elif ready %}
+        <p>Submit the session to see the purchase probability and visitor segment.</p>
+      {% else %}
+        <p>Scoring will be available once both fitted pipelines are installed. You can validate a session now.</p>
+      {% endif %}
+    </section>
+  </main>
+</body>
+</html>
