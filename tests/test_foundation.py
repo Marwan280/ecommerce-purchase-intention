@@ -5,7 +5,6 @@ from unittest.mock import patch
 
 import joblib
 import pandas as pd
-from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 
 from app.index import app as web_app
@@ -14,7 +13,7 @@ from src.classification import build_tree_models
 from src.config import ROOT, load_config, repo_path
 from src.data import SESSION_COLUMNS, load_sessions, session_frame
 from src.predict import load_pipeline, predict_purchase
-from src.preprocessing import split_indices
+from src.preprocessing import build_preprocessor, split_indices
 from src.segmentation import assign_segment, build_kmeans_candidates
 
 
@@ -44,11 +43,11 @@ def fit_test_pipelines(config):
         ignore_index=True,
     )
 
-    def input_transform():
-        return ColumnTransformer([("count", "passthrough", ["ProductRelated"])])
-
-    purchase = Pipeline([("input", input_transform()), ("model", build_baseline(config))])
-    segmenter = Pipeline([("input", input_transform()), ("model", build_kmeans_candidates(config)[2])])
+    purchase = Pipeline([("input", build_preprocessor(scale_numeric=True)), ("model", build_baseline(config))])
+    segmenter = Pipeline([
+        ("input", build_preprocessor(scale_numeric=True)),
+        ("model", build_kmeans_candidates(config)[2]),
+    ])
     return purchase.fit(sessions, [False, False, True, True]), segmenter.fit(sessions)
 
 
@@ -97,7 +96,8 @@ class FoundationTests(unittest.TestCase):
         sessions = pd.DataFrame({"Revenue": [True] * 20 + [False] * 80}, index=range(101, 201))
         base = split_indices(sessions, load_config())
         override = split_indices(sessions, load_config("configs/forest_example.yaml"))
-        self.assertEqual([len(rows) for rows in base.values()], [60, 20, 20])
+        self.assertEqual([len(rows) for rows in base.values()], [70, 15, 15])
+        self.assertEqual(load_config()["split"]["seed"], 42)
         self.assertEqual(sum(map(len, base.values())), len(set().union(*base.values())))
         for name, rows in base.items():
             self.assertTrue(rows.equals(override[name]))

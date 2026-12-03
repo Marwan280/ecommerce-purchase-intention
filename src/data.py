@@ -1,6 +1,7 @@
 """Raw CSV intake and the provisional Member 3 session contract."""
 
 from collections.abc import Mapping
+from csv import reader
 from math import isfinite
 from numbers import Integral, Real
 
@@ -17,6 +18,7 @@ CHOICES = {
     "Month": ("Feb", "Mar", "May", "June", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"),
     "VisitorType": ("Returning_Visitor", "New_Visitor", "Other"),
 }
+PAGE_VALUE = "PageValues"
 SESSION_COLUMNS = (
     "Administrative", "Administrative_Duration",
     "Informational", "Informational_Duration",
@@ -26,21 +28,48 @@ SESSION_COLUMNS = (
 )
 
 
+def validate_required_columns(frame: pd.DataFrame, required: tuple[str, ...]) -> None:
+    """Require a DataFrame with unique column names and the requested fields."""
+    if not isinstance(frame, pd.DataFrame):
+        raise TypeError("Sessions must be provided as a pandas DataFrame.")
+    duplicates = frame.columns[frame.columns.duplicated()].unique().tolist()
+    if duplicates:
+        raise ValueError(f"Duplicate column names: {duplicates}")
+    missing = [column for column in required if column not in frame.columns]
+    if missing:
+        raise ValueError(f"Missing required columns: {missing}")
+
+
+def normalize_target_values(values: pd.Series) -> pd.Series:
+    """Accept explicit Boolean or binary labels and reject missing labels."""
+    tokens = values.astype("string").str.strip().str.lower()
+    normalized = tokens.map({
+        "true": True, "false": False, "1": True, "0": False, "1.0": True, "0.0": False,
+    })
+    invalid = normalized.isna()
+    if invalid.any():
+        examples = values[invalid].head(10).tolist()
+        raise ValueError(f"{values.name} must contain Boolean TRUE/FALSE or 1/0 labels. Invalid: {examples}")
+    return normalized.astype(bool)
+
+
 def load_sessions(config: Mapping) -> pd.DataFrame:
-    """Read the UCI CSV without cleaning it. Preserve zero-based source row IDs."""
+    """Validate raw CSV fields and labels while preserving zero-based source row IDs."""
     dataset = config["dataset"]
     path = repo_path(dataset["raw_path"])
     if not path.is_file():
         raise FileNotFoundError(f"Dataset missing at {dataset['raw_path']}. See data/README.md.")
-    sessions = pd.read_csv(path)
     target = dataset["target"]
-    expected = {*SESSION_COLUMNS, "PageValues", target}
-    missing = sorted(expected - set(sessions.columns))
-    extra = sorted(set(sessions.columns) - expected)
-    if missing or extra:
-        raise ValueError(f"Raw CSV columns differ from the UCI schema. Missing: {missing}. Extra: {extra}.")
-    if not pd.api.types.is_bool_dtype(sessions[target]) or sessions[target].isna().any():
-        raise ValueError(f"{target} must contain Boolean TRUE/FALSE values without missing labels.")
+    required = (*SESSION_COLUMNS, PAGE_VALUE, target)
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        header = next((row for row in reader(stream) if row), [])
+        validate_required_columns(pd.DataFrame(columns=header), required)
+        extra = sorted(set(header) - set(required))
+        if extra:
+            raise ValueError(f"Raw CSV columns differ from the UCI schema. Extra: {extra}.")
+        stream.seek(0)
+        sessions = pd.read_csv(stream, dtype={target: "string"})
+    sessions[target] = normalize_target_values(sessions[target])
     return sessions.rename_axis("source_row")
 
 
