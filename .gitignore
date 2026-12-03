@@ -3,7 +3,7 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ipynb_checkpoints/
-.streamlit/secrets.toml
+.vercel/
 .env
 .env.*
 data/raw/

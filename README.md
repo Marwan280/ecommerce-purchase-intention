@@ -2,7 +2,7 @@
 
 AIE323 Data Mining · Project 6
 
-We study which browsing behaviors are associated with purchase, compare three classifiers, and use K-Means to profile browsing sessions. Our application is built with Streamlit. The repository currently contains the shared foundation, including raw CSV checks, fixed splitting, estimator factories, an inference contract, and a local app that enables scoring when both fitted pipelines are present. Preprocessing, experiment results, segment profiles, interactive charts, the bonus features, and the public URL are pending team work.
+We study which browsing behaviors are associated with purchase, compare three classifiers, and use K-Means to profile browsing sessions. Our application uses Flask with a server-rendered form. The repository currently contains the shared foundation, including raw CSV checks, fixed splitting, estimator factories, an inference contract, and a local app that enables scoring when both fitted pipelines are present. Preprocessing, experiment results, segment profiles, interactive charts, the bonus features, and the final scoring deployment are pending team work.
 
 ## Local setup
 
@@ -12,21 +12,27 @@ Run commands from the repository root. Use Python 3.12.
 
 ```powershell
 py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -m streamlit run app/streamlit_app.py
+.\.venv\Scripts\python.exe -m flask --app app.index run
 ```
 
 **macOS or Linux**
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -m pip install -r requirements-dev.txt
 .venv/bin/python -m unittest discover -s tests -v
-.venv/bin/python -m streamlit run app/streamlit_app.py
+.venv/bin/python -m flask --app app.index run
 ```
 
-The tests and local app startup work without the dataset or trained models. To open notebooks, use the same environment and run `python -m notebook` from the repository root.
+Open `http://127.0.0.1:5000`. The form validates sessions before models are available and scores them when both fitted pipelines are installed. Run `python -m notebook` from the same environment to open notebooks. Vercel installs the app dependencies from `requirements.txt`.
+
+## Deploy on Vercel
+
+Connect the GitHub repository to a Vercel project, using this repository root and the Flask preset. Vercel loads the Flask application from `app/index.py` and uses Python 3.12. Push a feature branch and open a pull request to verify the Preview. Set the production branch to `main` so each merge to `main` deploys the reviewed revision. Check the page, stylesheet, and form submission on the Preview before merging. [Vercel Flask setup](https://vercel.com/docs/frameworks/backend/flask).
+
+[Current Vercel deployment](https://ecommerce-purchase-intention.vercel.app) validates sessions while the model artifacts are pending. The repository pins the Flask framework preset in `vercel.json`. Before the course demo, provision both reviewed pipelines and matching segment profiles in the deployment environment. Then verify a real prediction and segment assignment and check that the final URL is accessible signed out. [Artifact handoff](artifacts/README.md).
 
 ## Dataset setup
 

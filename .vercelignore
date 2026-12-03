@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+.env
+.env.*
+data/raw/
+data/processed/
+experiments/local/
+artifacts/*.joblib
+notebooks/
+tests/

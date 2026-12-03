@@ -14,7 +14,7 @@ Every row is open for final review. Source references are the AIE323 Data Mining
 | Imbalance and tuning (41) | 2, 3, 4 | Counts, justified strategy and comparison, documented search and validation protocol |
 | Evaluation and errors (42) | 2, 4 | ROC-AUC, PR-AUC with integration convention, precision, recall, F1, confusion matrices, threshold decision, error examples and conversion interpretation |
 | Five actionable insights | 1, 2, 5 | Five completed, evidenced rows below with a practical action for each |
-| Interactive deployed app | 6 with 3–5 | Usable Streamlit app, meaningful input, validation and graceful errors, verified parity with trained model output, segment assignment, interactive behavior charts and understandable explanations |
+| Interactive deployed app | 6 with 3–5 | Usable Flask app on Vercel, meaningful input, validation and graceful errors, verified parity with trained model output, segment assignment, interactive behavior charts and understandable explanations |
 | Limitations and future work | All six | Dedicated report section and presentation discussion covering at least three verified limitations and three prioritized improvements with technical plans, expected benefits and evaluations |
 | Complete workflow notebooks | 1–5 | Jupyter notebooks rerun from setup through documented experiments and linked results |
 | Organized GitHub repository | All six, coordination proposed for 6 | Source, dependencies and fresh-checkout README verified before authorized publication |

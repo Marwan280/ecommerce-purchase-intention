@@ -1,8 +1,6 @@
-# Python 3.12 (recommended for the shared environment)
+# Runtime dependencies installed by Vercel. Use requirements-dev.txt for notebooks.
+Flask>=3.1,<4
 joblib>=1.4,<2
 pandas>=2.2,<4
 PyYAML>=6.0.2,<7
 scikit-learn==1.8.0
-streamlit>=1.52,<2
-matplotlib>=3.9,<4
-notebook>=7.3,<8

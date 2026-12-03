@@ -7,8 +7,8 @@ import joblib
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
-from streamlit.testing.v1 import AppTest
 
+from app.index import app as web_app
 from src.baseline import build_baseline
 from src.classification import build_tree_models
 from src.config import ROOT, load_config, repo_path
@@ -137,30 +137,45 @@ class FoundationTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "input columns"):
                 load_pipeline(path)
 
-    def test_app_reports_missing_artifacts_and_scores_with_fitted_pipelines(self):
+    def test_app_validates_sessions_while_artifacts_are_pending(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("app.index.repo_path", side_effect=lambda path: Path(directory) / Path(path).name):
+                client = web_app.test_client()
+                page = client.get("/")
+                self.assertEqual(page.status_code, 200)
+                self.assertIn(b"Validate session", page.data)
+                with client.get("/static/site.css") as stylesheet:
+                    self.assertEqual(stylesheet.status_code, 200)
+
+                payload = dict(SESSION, Weekend="false")
+                valid = client.post("/", data=payload)
+                self.assertEqual(valid.status_code, 200)
+                self.assertIn(b"Session inputs are valid", valid.data)
+                self.assertIn(b'class="metric-pending"', valid.data)
+                self.assertNotIn(b"Project 6", valid.data)
+                self.assertNotIn(b"AIE323", valid.data)
+
+                for overrides in ({"ExitRates": "1.1"}, {"ProductRelated": "2.5"}, {"Weekend": "maybe"}):
+                    with self.subTest(overrides=overrides):
+                        invalid = client.post("/", data=payload | overrides)
+                        self.assertEqual(invalid.status_code, 400)
+                        self.assertIn(b'role="alert"', invalid.data)
+
+    def test_app_scores_with_fitted_pipelines(self):
         config = load_config()
         purchase, segmenter = fit_test_pipelines(config)
         with tempfile.TemporaryDirectory() as directory:
-            files = {name: Path(directory) / Path(name).name for name in config["artifacts"].values()}
-            app_path = ROOT / "app" / "streamlit_app.py"
-            with patch("src.config.load_config", return_value=config), patch(
-                "src.config.repo_path", side_effect=files.__getitem__
-            ):
-                app = AppTest.from_file(str(app_path)).run()
-                self.assertEqual(len(app.exception), 0)
-                self.assertIn("pending", app.info[0].value)
-                self.assertTrue(app.button[0].disabled)
-
-                joblib.dump(purchase, files[config["artifacts"]["purchase_pipeline"]])
-                joblib.dump(segmenter, files[config["artifacts"]["segment_pipeline"]])
-                app.run()
-                widgets = {widget.label: widget for widget in (*app.number_input, *app.selectbox, *app.checkbox)}
-                for label, value in SESSION.items():
-                    widgets[label].set_value(value)
-                app.button[0].click().run()
-                self.assertEqual(len(app.exception), 0)
-                self.assertEqual(app.metric[0].value, f"{predict_purchase(purchase, SESSION):.1%}")
-                self.assertEqual(app.metric[1].value, str(assign_segment(segmenter, SESSION)))
+            paths = {
+                name: Path(directory) / Path(name).name
+                for name in config["artifacts"].values()
+            }
+            joblib.dump(purchase, paths[config["artifacts"]["purchase_pipeline"]])
+            joblib.dump(segmenter, paths[config["artifacts"]["segment_pipeline"]])
+            with patch("app.index.repo_path", side_effect=paths.__getitem__):
+                response = web_app.test_client().post("/", data=dict(SESSION, Weekend="false"))
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(f"<dd>{predict_purchase(purchase, SESSION):.1%}</dd>".encode(), response.data)
+                self.assertIn(f"<dd>{assign_segment(segmenter, SESSION)}</dd>".encode(), response.data)
 
 
 if __name__ == "__main__":
