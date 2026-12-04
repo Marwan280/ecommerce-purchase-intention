@@ -13,8 +13,10 @@
         <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
         <span>Commerce Analytics</span>
       </a>
-      <span class="status{{ ' status-ready' if ready }}">
-        {{ "Scoring available" if ready else "Validation mode" }}
+      <span class="status{{ ' status-ready' if available }}">
+        {% if available | length == 2 %}Scoring available
+        {% elif available %}Partial scoring
+        {% else %}Validation mode{% endif %}
       </span>
     </div>
   </header>
@@ -27,37 +29,57 @@
 
     <div class="workspace">
       <form class="card session" method="post" action="{{ url_for('index') }}#results">
-        <header class="card-heading">
+        <header class="card-heading session-heading">
           <h2>Session inputs</h2>
+          <a class="sample-link" href="{{ url_for('index', example=1) }}">Load example</a>
         </header>
 
         <div class="form-body">
+          {% if sample %}
+            <p class="sample-note">
+              Example loaded from the <a href="https://archive.ics.uci.edu/dataset/468/online">UCI dataset</a>.
+              You can edit the values before submitting.
+            </p>
+          {% endif %}
+          {% set hints = {
+            "Page activity": ("activity", "Use whole numbers for page counts and values of 0 or greater for durations."),
+            "Session metrics": ("rate", "Enter each metric as a decimal between 0 and 1."),
+            "Device and acquisition": ("code", "Use positive whole-number codes from the session record.")
+          } %}
           {% for title, fields in groups.items() %}
+            {% set hint = hints.get(title) %}
             <fieldset>
               <legend>{{ title }}</legend>
-              {% if title == "Session metrics" %}
-                <p class="field-note" id="rate-note">Enter each metric as a decimal between 0 and 1.</p>
-              {% elif title == "Device and acquisition" %}
-                <p class="field-note" id="code-note">Use the category codes in the source session record.</p>
+              {% if hint %}
+                <p class="field-note" id="{{ hint[0] }}-note">{{ hint[1] }}</p>
               {% endif %}
               <div class="fields{% if fields | length == 3 %} fields-three{% endif %}">
                 {% for name, label in fields.items() %}
+                  {% set invalid = field_error == name %}
+                  {% set help_ids = ((hint[0] ~ '-note ') if hint else '') ~ ((name ~ '-error') if invalid else '') %}
+                  {% set current = values.get(name, '') %}
                   <div class="field">
                     <label for="{{ name }}">{{ label }}</label>
                     {% if name in choices %}
-                      <select id="{{ name }}" name="{{ name }}" required>
+                      <select id="{{ name }}" name="{{ name }}" required
+                              {% if invalid %}aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+                        <option value="" disabled{% if current not in choices[name] %} selected{% endif %}>Select {{ label | lower }}</option>
                         {% for value, option_label in choices[name].items() %}
-                          <option value="{{ value }}"{% if values.get(name) == value %} selected{% endif %}>{{ option_label }}</option>
+                          <option value="{{ value }}"{% if current == value %} selected{% endif %}>{{ option_label }}</option>
                         {% endfor %}
                       </select>
                     {% else %}
                       <input id="{{ name }}" name="{{ name }}" type="number" required
-                             value="{{ values.get(name, '') }}"
+                             value="{{ current }}"
                              min="{{ 1 if name in category_codes else 0 }}"
                              step="{{ '1' if name in integer_columns else 'any' }}"
                              inputmode="{{ 'numeric' if name in integer_columns else 'decimal' }}"
-                             {% if name in rate_columns %}max="1" aria-describedby="rate-note"
-                             {% elif name in category_codes %}aria-describedby="code-note"{% endif %}>
+                             {% if name in rate_columns %}max="1"{% endif %}
+                             {% if invalid %}aria-invalid="true"{% endif %}
+                             {% if help_ids %}aria-describedby="{{ help_ids | trim }}"{% endif %}>
+                    {% endif %}
+                    {% if invalid %}
+                      <p class="field-error" id="{{ name }}-error">{{ form_error }}</p>
                     {% endif %}
                   </div>
                 {% endfor %}
@@ -68,47 +90,75 @@
 
         <footer class="form-actions">
           <a class="reset" href="{{ url_for('index') }}">Reset inputs</a>
-          <button type="submit">{{ "Score session" if ready else "Validate session" }}</button>
+          <button type="submit">{{ "Score session" if available else "Validate session" }}</button>
         </footer>
       </form>
 
-      <section class="card results" id="results" aria-labelledby="results-title" tabindex="-1">
+      <section class="card results{% if activity %} results-with-activity{% endif %}" id="results" aria-labelledby="results-title" tabindex="-1">
         <header class="card-heading">
           <h2 id="results-title">Analysis results</h2>
         </header>
         <div class="results-body">
-          {% if error %}
-            <p class="feedback feedback-error" role="alert">{{ error }}</p>
-          {% elif message %}
-            <p class="feedback feedback-success" role="status">{{ message }}</p>
-          {% elif result %}
-            <div class="sr-only" role="status">Session scored successfully.</div>
-          {% elif ready %}
+          {% if form_error %}
+            <p class="feedback feedback-error" role="alert">
+              {% if field_error %}<a href="#{{ field_error }}">Check {{ labels[field_error] | lower }}</a>
+              {% else %}{{ form_error }}{% endif %}
+            </p>
+          {% elif activity %}
+            <p class="feedback feedback-success" role="status">Session inputs are valid.</p>
+          {% elif available %}
             <p class="result-note">Submit a session to see its results.</p>
           {% else %}
-            <p class="result-note">Scoring will be available once both models are connected.</p>
+            <p class="result-note">Validate a session to view its browsing activity.</p>
           {% endif %}
 
+          {% set metrics = (
+            ("probability", "Purchase probability", "Estimated chance that the session ends in a purchase."),
+            ("segment", "Visitor segment", "Group assigned from similar browsing behavior.")
+          ) %}
           <dl class="metrics">
-            <div class="metric">
-              <dt>Purchase probability</dt>
-              {% if result %}
-                <dd>{{ result.probability }}</dd>
-              {% else %}
-                <dd class="metric-pending"><span aria-hidden="true">—</span><span class="sr-only">Pending</span></dd>
-              {% endif %}
-              <dd class="metric-description">Estimated chance that the session ends in a purchase.</dd>
-            </div>
-            <div class="metric">
-              <dt>Visitor segment</dt>
-              {% if result %}
-                <dd>{{ result.segment }}</dd>
-              {% else %}
-                <dd class="metric-pending"><span aria-hidden="true">—</span><span class="sr-only">Pending</span></dd>
-              {% endif %}
-              <dd class="metric-description">Group assigned from similar browsing behavior.</dd>
-            </div>
+            {% for key, title, description in metrics %}
+              <div class="metric">
+                <dt>{{ title }}</dt>
+                {% if key in results %}
+                  <dd>{{ results[key] }}</dd>
+                  <dd class="metric-description">
+                    {{ description }}
+                    {% if key == "segment" %}Profile details are pending.{% endif %}
+                  </dd>
+                {% else %}
+                  <dd class="metric-pending"><span aria-hidden="true">—</span><span class="sr-only">Pending</span></dd>
+                  <dd class="metric-description">
+                    {% if key in model_errors %}Scoring is temporarily unavailable.
+                    {% elif key in available %}{{ description }}
+                    {% else %}Model pending.{% endif %}
+                  </dd>
+                {% endif %}
+              </div>
+            {% endfor %}
           </dl>
+
+          {% if activity %}
+            <section class="session-activity" aria-labelledby="activity-title">
+              <h3 id="activity-title">This session’s browsing activity</h3>
+              {% for title, bars in activity.items() %}
+                <details name="activity-view"{% if loop.first %} open{% endif %}>
+                  <summary>{{ title }}</summary>
+                  <ul class="activity-bars">
+                    {% for bar in bars %}
+                      <li>
+                        <span>{{ bar.label }}</span>
+                        <span class="bar-track" aria-hidden="true">
+                          <span class="bar-fill" style="width: {{ bar.width }}%"></span>
+                        </span>
+                        <span class="bar-value">{{ bar.value }}</span>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                </details>
+              {% endfor %}
+            </section>
+          {% endif %}
         </div>
       </section>
     </div>

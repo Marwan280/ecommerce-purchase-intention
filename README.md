@@ -2,7 +2,7 @@
 
 AIE323 Data Mining · Project 6
 
-We study which browsing behaviors are associated with purchase, compare three classifiers, and use K-Means to profile browsing sessions. Our application uses Flask with a server-rendered form. The repository includes CSV validation, preprocessing, fixed splitting, estimator factories, an inference contract, and a local app that enables scoring when both fitted pipelines are present. Experiment results, segment profiles, interactive charts, the bonus features, and the final scoring deployment are pending team work.
+We study which browsing behaviors are associated with purchase, compare three classifiers, and use K-Means to profile browsing sessions. Our application uses Flask with a server-rendered form. The repository includes CSV validation, preprocessing, fixed splitting, estimator factories, an inference contract, and a local app that validates inputs and loads each available fitted pipeline. Experiment results, segment profiles and their charts, and the final scoring deployment are pending team work.
 
 ## Local setup
 
@@ -26,7 +26,11 @@ python3.12 -m venv .venv
 .venv/bin/python -m flask --app app.index run
 ```
 
-Open `http://127.0.0.1:5000`. The form validates sessions before models are available and scores them when both fitted pipelines are installed. Run `python -m notebook` from the same environment to open notebooks. Vercel installs the app dependencies from `requirements.txt`.
+Open `http://127.0.0.1:5000`. The form validates sessions and displays the submitted browsing activity. Purchase scoring and segment assignment become available as soon as their respective fitted pipelines are installed.
+
+Choose **Load example** to fill in the same 16-field session that Members 4, 5, and 6 can use to verify inference. [app/example_session.json](app/example_session.json) contains the app inputs from zero-based source row 478 in the training partition of C. Sakar and Yomi Kastro's UCI Online Shoppers Purchasing Intention Dataset (CC BY 4.0). The purchase outcome and `PageValues` were omitted. [Dataset citation and checksum](data/README.md).
+
+Run `python -m notebook` from the same environment to open notebooks. Vercel installs the app dependencies from `requirements.txt`.
 
 ## Deploy on Vercel
 

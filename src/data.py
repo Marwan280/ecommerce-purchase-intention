@@ -73,6 +73,15 @@ def load_sessions(config: Mapping) -> pd.DataFrame:
     return sessions.rename_axis("source_row")
 
 
+class SessionFieldError(ValueError):
+    """A validation error tied to a single input field."""
+
+    def __init__(self, column: str, detail: str):
+        self.column = column
+        self.detail = detail
+        super().__init__(f"{column} {detail}")
+
+
 def session_frame(session: Mapping[str, object]) -> pd.DataFrame:
     """Validate one app input and return an ordered, one-row pandas DataFrame."""
     missing = sorted(set(SESSION_COLUMNS) - session.keys())
@@ -84,20 +93,20 @@ def session_frame(session: Mapping[str, object]) -> pd.DataFrame:
         value = session[column]
         minimum = int(column in CATEGORY_CODES)
         if isinstance(value, bool) or not isinstance(value, Integral) or value < minimum:
-            raise ValueError(f"{column} must be an integer of at least {minimum}.")
+            raise SessionFieldError(column, f"must be an integer of at least {minimum}.")
 
     for column in DURATIONS + RATES:
         value = session[column]
         if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value) or value < 0:
-            raise ValueError(f"{column} must be a finite, nonnegative number.")
+            raise SessionFieldError(column, "must be a finite, nonnegative number.")
         if column in RATES and value > 1:
-            raise ValueError(f"{column} must be between 0 and 1.")
+            raise SessionFieldError(column, "must be between 0 and 1.")
 
     for column, choices in CHOICES.items():
         if session[column] not in choices:
-            raise ValueError(f"{column} must be one of: {', '.join(choices)}.")
+            raise SessionFieldError(column, f"must be one of: {', '.join(choices)}.")
     if not isinstance(session["Weekend"], bool):
-        raise ValueError("Weekend must be a Boolean.")
+        raise SessionFieldError("Weekend", "must be a Boolean.")
     return pd.DataFrame([session], columns=SESSION_COLUMNS)
 
 
