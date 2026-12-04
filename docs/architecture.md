@@ -89,7 +89,7 @@ For K-Means, fit with the same train indices and omit `y`. Persist each fitted p
 | `session_frame(session)` | Mapping with all approved raw session fields | Ordered one-row DataFrame or a validation error |
 | `predict_purchase(pipeline, session)` | Fitted purchase pipeline and valid session mapping | Positive-class probability in [0, 1] with exact fitted training transforms |
 | `assign_segment(pipeline, session)` | Fitted segmentation pipeline and same session mapping | Integer cluster ID linked to a version-matched profile |
-| `app/index.py` | Manual fields and trusted pipeline files | The Flask form validates submissions and scores them when both pipelines are available. Member 6 adds profile names, explanations and interactive behavioral charts and verifies the public release. |
+| `app/index.py` | Manual fields and trusted pipeline files | The Flask form validates submissions and charts browsing activity from the submitted fields. Purchase probability and segment assignment each become available when their respective fitted pipeline is installed. Member 6 integrates the version-matched segment profiles and verifies the public release. |
 | `answer_question(question, evidence)` | Natural-language question and verified evidence keyed by ID | Answer text and evidence IDs, or an explicit insufficient-evidence response |
 | `compare_sessions(pipeline, original, modified)` | One fitted purchase pipeline and two valid session mappings | Original and modified probabilities and their signed difference |
 

@@ -1,11 +1,16 @@
 """Flask entry point for session validation and model scoring."""
 
+import json
 import pickle
+from pathlib import Path
 
 from flask import Flask, render_template, request
+from werkzeug.datastructures import MultiDict
 
 from src.config import load_config, repo_path
-from src.data import CATEGORY_CODES, CHOICES, COUNTS, RATES, SESSION_COLUMNS, session_frame
+from src.data import (
+    CATEGORY_CODES, CHOICES, COUNTS, RATES, SESSION_COLUMNS, SessionFieldError, session_frame,
+)
 from src.predict import load_pipeline, predict_purchase
 from src.segmentation import assign_segment
 
@@ -13,6 +18,11 @@ from src.segmentation import assign_segment
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 16 * 1024
 
+PAGE_TYPES = {
+    "Administrative": "Administrative",
+    "Informational": "Information",
+    "ProductRelated": "Product",
+}
 FIELD_GROUPS = {
     "Page activity": {
         "Administrative": "Administrative pages",
@@ -39,84 +49,130 @@ FIELD_GROUPS = {
         "TrafficType": "Traffic source code",
     },
 }
+FIELD_LABELS = {column: label for fields in FIELD_GROUPS.values() for column, label in fields.items()}
 FORM_CHOICES = {
     "Month": {month: month for month in CHOICES["Month"]},
     "VisitorType": {value: value.replace("_", " ") for value in CHOICES["VisitorType"]},
     "Weekend": {"false": "Weekday", "true": "Weekend"},
 }
+INTEGER_COLUMNS = COUNTS + CATEGORY_CODES
+SCORERS = {
+    "probability": ("purchase_pipeline", predict_purchase),
+    "segment": ("segment_pipeline", assign_segment),
+}
 
 
-def parse_session(values):
-    """Convert browser-submitted strings into the types expected by session_frame."""
+def parse_session(values: MultiDict[str, str]) -> dict[str, object]:
+    """Convert browser fields to native values and apply the shared session contract."""
+    if set(values).difference(SESSION_COLUMNS):
+        raise ValueError("The form contains unexpected fields. Reload it and try again.")
+
     session = {}
     for column in SESSION_COLUMNS:
-        raw_value = values.get(column, "")
+        submitted = values.getlist(column)
+        if len(submitted) != 1 or not submitted[0].strip():
+            raise SessionFieldError(column, "requires one value.")
+
+        raw_value = submitted[0].strip()
+        if column in FORM_CHOICES:
+            if raw_value not in FORM_CHOICES[column]:
+                raise SessionFieldError(column, "must be selected from the list.")
+            session[column] = raw_value == "true" if column == "Weekend" else raw_value
+            continue
+
         try:
-            if column in FORM_CHOICES:
-                if raw_value not in FORM_CHOICES[column]:
-                    raise ValueError
-                session[column] = raw_value == "true" if column == "Weekend" else raw_value
-            elif column in COUNTS or column in CATEGORY_CODES:
-                session[column] = int(raw_value)
-            else:
-                session[column] = float(raw_value)
+            session[column] = int(raw_value) if column in INTEGER_COLUMNS else float(raw_value)
         except ValueError as exc:
-            label = next(fields[column] for fields in FIELD_GROUPS.values() if column in fields)
-            raise ValueError(f"Enter a valid value for {label.lower()}.") from exc
+            kind = "a whole number" if column in INTEGER_COLUMNS else "a number"
+            raise SessionFieldError(column, f"must be entered as {kind}.") from exc
 
     session_frame(session)
     return session
 
 
+def example_form_values() -> dict[str, str]:
+    example = json.loads(Path(__file__).with_name("example_session.json").read_text(encoding="utf-8"))
+    return {
+        column: str(value).lower() if column == "Weekend" else str(value)
+        for column, value in example.items()
+    }
+
+
+def session_activity(session: dict[str, object]) -> dict[str, list[dict]]:
+    """Summarize the submitted session in two views with independent scales."""
+    views = {}
+    for title, suffix in (("Pages visited", ""), ("Time spent", "_Duration")):
+        values = [session[column + suffix] for column in PAGE_TYPES]
+        maximum = max(values)
+        views[title] = [
+            {
+                "label": label,
+                "value": f"{value:,.2f}".rstrip("0").rstrip(".") if suffix else f"{value:,}",
+                "width": round(value / maximum * 100, 2) if maximum else 0,
+            }
+            for label, value in zip(PAGE_TYPES.values(), values, strict=True)
+        ]
+    return views
+
+
 @app.route("/", methods=["GET", "POST"])
 def index():
     artifacts = load_config()["artifacts"]
-    purchase_path = repo_path(artifacts["purchase_pipeline"])
-    segment_path = repo_path(artifacts["segment_pipeline"])
-    ready = purchase_path.is_file() and segment_path.is_file()
-    values = {
-        column: next(iter(FORM_CHOICES[column])) if column in FORM_CHOICES
-        else "1" if column in CATEGORY_CODES else "0"
-        for column in SESSION_COLUMNS
+    model_paths = {
+        name: repo_path(artifacts[artifact])
+        for name, (artifact, _) in SCORERS.items()
     }
-    result = None
-    message = None
-    error = None
+    available = {name for name, path in model_paths.items() if path.is_file()}
+    sample = request.method == "GET" and request.args.get("example") == "1"
+    values = example_form_values() if sample else {}
+    results = {}
+    model_errors = set()
+    activity = None
+    field_error = None
+    form_error = None
     status = 200
 
     if request.method == "POST":
         values = request.form
         try:
             session = parse_session(values)
+        except SessionFieldError as exc:
+            field_error = exc.column
+            form_error = f"The {FIELD_LABELS[field_error].lower()} field {exc.detail}"
+            status = 400
         except ValueError as exc:
-            error = str(exc)
+            form_error = str(exc)
             status = 400
         else:
-            if ready:
+            activity = session_activity(session)
+            for name in available:
+                _, score = SCORERS[name]
                 try:
-                    probability = predict_purchase(load_pipeline(purchase_path), session)
-                    segment = assign_segment(load_pipeline(segment_path), session)
-                    result = {"probability": f"{probability:.1%}", "segment": segment}
+                    value = score(load_pipeline(model_paths[name]), session)
+                    results[name] = f"{value:.1%}" if name == "probability" else value
                 except (
                     OSError, pickle.UnpicklingError, EOFError, ImportError,
-                    AttributeError, TypeError, ValueError,
+                    AttributeError, OverflowError, TypeError, ValueError,
                 ):
-                    app.logger.exception("Session scoring failed")
-                    error = "Scoring is temporarily unavailable. The fitted pipelines could not score this session."
-                    status = 503
-            else:
-                message = "Session inputs are valid. Purchase and segment scoring are waiting for the fitted pipelines."
+                    app.logger.exception("%s pipeline could not score the session", name)
+                    model_errors.add(name)
+            if model_errors and not results:
+                status = 503
 
     return render_template(
         "index.html",
         groups=FIELD_GROUPS,
+        labels=FIELD_LABELS,
         choices=FORM_CHOICES,
-        integer_columns=COUNTS + CATEGORY_CODES,
+        integer_columns=INTEGER_COLUMNS,
         category_codes=CATEGORY_CODES,
         rate_columns=RATES,
         values=values,
-        ready=ready,
-        result=result,
-        message=message,
-        error=error,
+        sample=sample,
+        available=available,
+        results=results,
+        model_errors=model_errors,
+        activity=activity,
+        field_error=field_error,
+        form_error=form_error,
     ), status

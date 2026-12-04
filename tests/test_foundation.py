@@ -1,3 +1,4 @@
+import json
 import tempfile
 import unittest
 from pathlib import Path
@@ -6,8 +7,9 @@ from unittest.mock import patch
 import joblib
 import pandas as pd
 from sklearn.pipeline import Pipeline
+from werkzeug.datastructures import MultiDict
 
-from app.index import app as web_app
+from app.index import app as web_app, example_form_values, parse_session
 from src.baseline import build_baseline
 from src.classification import build_tree_models
 from src.config import ROOT, load_config, repo_path
@@ -155,11 +157,78 @@ class FoundationTests(unittest.TestCase):
                 self.assertNotIn(b"Project 6", valid.data)
                 self.assertNotIn(b"AIE323", valid.data)
 
-                for overrides in ({"ExitRates": "1.1"}, {"ProductRelated": "2.5"}, {"Weekend": "maybe"}):
-                    with self.subTest(overrides=overrides):
-                        invalid = client.post("/", data=payload | overrides)
+                invalid_cases = (
+                    ("ExitRates", "1.1", b"The exit rate field must be between 0 and 1."),
+                    ("ProductRelated", "2.5", b"The product pages field must be entered as a whole number."),
+                    ("Weekend", "maybe", b"The day type field must be selected from the list."),
+                    ("Administrative", "", b"The administrative pages field requires one value."),
+                )
+                for column, value, expected_message in invalid_cases:
+                    with self.subTest(column=column, value=value):
+                        invalid = client.post("/", data=payload | {column: value})
                         self.assertEqual(invalid.status_code, 400)
                         self.assertIn(b'role="alert"', invalid.data)
+                        self.assertIn(b'aria-invalid="true"', invalid.data)
+                        self.assertIn(expected_message, invalid.data)
+                        self.assertNotIn(b"Pages visited", invalid.data)
+                unexpected = client.post("/", data=payload | {"PageValues": "1"})
+                self.assertEqual(unexpected.status_code, 400)
+                repeated = MultiDict([*payload.items(), ("Browser", "2")])
+                self.assertEqual(client.post("/", data=repeated).status_code, 400)
+
+    def test_example_session_is_reusable_and_displays_real_activity(self):
+        path = ROOT / "app" / "example_session.json"
+        expected = json.loads(path.read_text(encoding="utf-8"))
+        payload = example_form_values()
+        self.assertEqual(parse_session(MultiDict(payload)), expected)
+        with tempfile.TemporaryDirectory() as directory:
+            with patch("app.index.repo_path", side_effect=lambda name: Path(directory) / Path(name).name):
+                client = web_app.test_client()
+                page = client.get("/?example=1")
+                self.assertEqual(page.status_code, 200)
+                self.assertIn(b"Example loaded", page.data)
+                self.assertIn(b'value="15"', page.data)
+                result = client.post("/", data=payload)
+                self.assertEqual(result.status_code, 200)
+                self.assertIn(b"Pages visited", result.data)
+                self.assertIn(b"Time spent", result.data)
+                self.assertIn(b'class="bar-value">15</span>', result.data)
+                self.assertIn(b"class=\"metric-pending\"", result.data)
+
+    def test_each_model_can_score_while_the_other_is_pending_or_unusable(self):
+        config = load_config()
+        purchase, segmenter = fit_test_pipelines(config)
+        payload = dict(SESSION, Weekend="false")
+        probability = f"<dd>{predict_purchase(purchase, SESSION):.1%}</dd>".encode()
+        segment = f"<dd>{assign_segment(segmenter, SESSION)}</dd>".encode()
+        with tempfile.TemporaryDirectory() as directory:
+            paths = {
+                name: Path(directory) / Path(name).name
+                for name in config["artifacts"].values()
+            }
+            purchase_path = paths[config["artifacts"]["purchase_pipeline"]]
+            segment_path = paths[config["artifacts"]["segment_pipeline"]]
+            with patch("app.index.repo_path", side_effect=paths.__getitem__):
+                client = web_app.test_client()
+                joblib.dump(purchase, purchase_path)
+                purchase_only = client.post("/", data=payload)
+                self.assertEqual(purchase_only.status_code, 200)
+                self.assertIn(probability, purchase_only.data)
+                self.assertIn(b"Model pending.", purchase_only.data)
+
+                purchase_path.unlink()
+                joblib.dump(segmenter, segment_path)
+                segment_only = client.post("/", data=payload)
+                self.assertEqual(segment_only.status_code, 200)
+                self.assertIn(segment, segment_only.data)
+                self.assertIn(b"Profile details are pending.", segment_only.data)
+
+                joblib.dump("invalid pipeline", purchase_path)
+                with self.assertLogs("app.index", level="ERROR"):
+                    partial = client.post("/", data=payload)
+                self.assertEqual(partial.status_code, 200)
+                self.assertIn(segment, partial.data)
+                self.assertIn(b"Scoring is temporarily unavailable.", partial.data)
 
     def test_app_scores_with_fitted_pipelines(self):
         config = load_config()
