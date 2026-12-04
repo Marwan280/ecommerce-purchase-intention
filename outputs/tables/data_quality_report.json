@@ -1,0 +1,43 @@
+{
+  "n_rows": 12330,
+  "n_cols": 18,
+  "total_missing_cells": 0,
+  "total_inf_cells": 0,
+  "text_sentinels": {
+    "Month": 0,
+    "VisitorType": 0
+  },
+  "exact_duplicate_rows_extra": 125,
+  "exact_duplicate_rows_total_involved": 201,
+  "duplicate_revenue_distribution": {
+    "false": 125
+  },
+  "duplicate_single_product_zero_dur": 118,
+  "conflicting_feature_duplicate_groups": 0,
+  "all_zero_page_sessions": 6,
+  "consistency_checks": {
+    "Administrative_eq_0_and_Administrative_Duration_gt_0": 0,
+    "Administrative_gt_0_and_Administrative_Duration_eq_0": 135,
+    "Informational_eq_0_and_Informational_Duration_gt_0": 0,
+    "Informational_gt_0_and_Informational_Duration_eq_0": 226,
+    "ProductRelated_eq_0_and_ProductRelated_Duration_gt_0": 0,
+    "ProductRelated_gt_0_and_ProductRelated_Duration_eq_0": 717
+  },
+  "bounce_gt_exit_count": 175,
+  "bounce_eq_0_20_count": 700,
+  "exit_eq_0_20_count": 710,
+  "missing_months": [
+    "Apr",
+    "Jan"
+  ],
+  "visitor_type_other_count": 85,
+  "revenue_false_count": 10422,
+  "revenue_true_count": 1908,
+  "conversion_rate_pct": 15.47,
+  "imbalance_ratio_neg_to_pos": 5.46,
+  "chi2_visitortype_vs_revenue": {
+    "chi2": 135.252,
+    "dof": 2,
+    "p_value": 4.269904152293866e-30
+  }
+}
