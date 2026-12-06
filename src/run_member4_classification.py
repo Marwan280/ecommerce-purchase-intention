@@ -14,6 +14,7 @@ import joblib
 import numpy as np
 import pandas as pd
 import sklearn
+from sklearn.base import clone
 from sklearn.inspection import permutation_importance
 from sklearn.metrics import precision_recall_curve
 from sklearn.model_selection import GridSearchCV, StratifiedKFold
@@ -24,8 +25,12 @@ from src.classification import build_tree_models
 from src.config import load_config, repo_path
 from src.data import SESSION_COLUMNS
 from src.evaluate import evaluate_predictions
+from src.feature_selection import build_selector
 from src.predict import load_pipeline, predict_purchase, predict_purchase_label
 from src.preprocessing import build_preprocessor, load_and_clean_data, split_indices
+
+
+MEMBER2_THRESHOLD = 0.20
 
 
 def _pipeline(preprocessor, estimator):
@@ -90,6 +95,36 @@ def _validation_errors(frame, labels, probabilities, threshold):
     )
 
 
+def _compare_feature_sets(winner, selector, train_x, train_y, validation_x, validation_y):
+    full_pipeline = winner["pipeline"]
+    selected_pipeline = Pipeline([
+        ("preprocessing", clone(full_pipeline.named_steps["preprocessing"])),
+        ("selector", selector),
+        ("model", clone(full_pipeline.named_steps["model"])),
+    ])
+    selected_pipeline.fit(train_x, train_y)
+    positive_index = list(selected_pipeline.classes_).index(True)
+    selected_probabilities = selected_pipeline.predict_proba(validation_x)[:, positive_index]
+    selected_threshold = _best_f1_threshold(validation_y, selected_probabilities)
+    full_feature_count = len(full_pipeline.named_steps["preprocessing"].get_feature_names_out())
+    selected_mask = selected_pipeline.named_steps["selector"].get_support()
+    return pd.DataFrame([
+        {
+            "feature_set": "full",
+            "n_features": full_feature_count,
+            "threshold": winner["threshold"],
+            **evaluate_predictions(validation_y, winner["validation_probabilities"],
+                                   threshold=winner["threshold"]),
+        },
+        {
+            "feature_set": "selected",
+            "n_features": int(selected_mask.sum()),
+            "threshold": selected_threshold,
+            **evaluate_predictions(validation_y, selected_probabilities, threshold=selected_threshold),
+        },
+    ])
+
+
 def _write_plots(comparison, test_metrics, importance, output):
     from matplotlib import pyplot as plt
 
@@ -128,9 +163,10 @@ def _write_plots(comparison, test_metrics, importance, output):
     plt.close(fig)
 
 
-def run_member4_experiment(config=None, output_dir=None, *, jobs=1):
+def run_member4_experiment(config=None, output_dir=None, *, jobs=1, compare_selected=False):
     """Run CV tuning on train, choose on validation, and evaluate the winner once on test."""
     config = load_config() if config is None else config
+    selector = build_selector(config) if compare_selected else None
     output = repo_path("experiments/local/member4") if output_dir is None else Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
 
@@ -156,9 +192,13 @@ def run_member4_experiment(config=None, output_dir=None, *, jobs=1):
     )
     baseline.fit(train_x, train_y)
     baseline_probabilities = baseline.predict_proba(validation_x)[:, list(baseline.classes_).index(True)]
-    baseline_validation = {
+    baseline_default = {
         "threshold": 0.5,
         **evaluate_predictions(validation_y, baseline_probabilities, threshold=0.5),
+    }
+    baseline_member2 = {
+        "threshold": MEMBER2_THRESHOLD,
+        **evaluate_predictions(validation_y, baseline_probabilities, threshold=MEMBER2_THRESHOLD),
     }
 
     fitted = {}
@@ -205,26 +245,56 @@ def run_member4_experiment(config=None, output_dir=None, *, jobs=1):
         "mean_cv_average_precision"].idxmax()].sort_values(["model", "class_weight_label"])
     winner_name = comparison.loc[0, "model"]
     winner = fitted[winner_name]
-    permutation = permutation_importance(
-        winner["pipeline"], validation_x, validation_y,
-        scoring="average_precision", n_repeats=10, random_state=config["experiment_seed"], n_jobs=jobs,
-    )
-    importance = pd.DataFrame({"feature": SESSION_COLUMNS,
-                               "importance_mean": permutation.importances_mean,
-                               "importance_std": permutation.importances_std}).sort_values(
-                                   "importance_mean", ascending=False)
-    errors = _validation_errors(validation_x, validation_y, winner["validation_probabilities"],
-                                winner["threshold"])
+    importance_by_model = {}
+    for name in dict.fromkeys(("decision_tree", "random_forest", winner_name)):
+        permutation = permutation_importance(
+            fitted[name]["pipeline"], validation_x, validation_y, scoring="average_precision",
+            n_repeats=10, random_state=config["experiment_seed"], n_jobs=jobs,
+        )
+        importance_by_model[name] = pd.DataFrame({
+            "model": name,
+            "feature": SESSION_COLUMNS,
+            "importance_mean": permutation.importances_mean,
+            "importance_std": permutation.importances_std,
+        }).sort_values("importance_mean", ascending=False)
+    importance = importance_by_model[winner_name].drop(columns="model")
+
+    errors = pd.concat([
+        _validation_errors(validation_x, validation_y, candidate["validation_probabilities"],
+                           candidate["threshold"]).assign(model=name)
+        for name, candidate in fitted.items()
+    ] + [
+        _validation_errors(validation_x, validation_y, baseline_probabilities,
+                           MEMBER2_THRESHOLD).assign(model="member2_baseline")
+    ], ignore_index=True)
+    feature_sets = None
+    if selector is not None:
+        feature_sets = _compare_feature_sets(
+            winner, selector, train_x, train_y, validation_x, validation_y,
+        )
+        feature_sets.insert(0, "model", winner_name)
+        feature_sets.to_csv(output / "full_vs_selected.csv", index=False)
 
     positive_index = list(winner["pipeline"].classes_).index(True)
     test_probabilities = winner["pipeline"].predict_proba(test_x)[:, positive_index]
     test_metrics = evaluate_predictions(test_y, test_probabilities, threshold=winner["threshold"])
+    baseline_test_probabilities = baseline.predict_proba(test_x)[:, list(baseline.classes_).index(True)]
+    baseline_test = {
+        "threshold": MEMBER2_THRESHOLD,
+        **evaluate_predictions(test_y, baseline_test_probabilities, threshold=MEMBER2_THRESHOLD),
+    }
 
     comparison.to_csv(output / "model_comparison.csv", index=False)
     cv_results.to_csv(output / "cv_search_results.csv", index=False)
     imbalance.to_csv(output / "class_weight_comparison.csv", index=False)
     importance.to_csv(output / "feature_importance.csv", index=False)
-    errors.to_csv(output / "validation_errors.csv", index=False)
+    pd.concat([importance_by_model["decision_tree"], importance_by_model["random_forest"]]).to_csv(
+        output / "tree_feature_importance.csv", index=False,
+    )
+    errors.loc[errors["model"] == winner_name].drop(columns="model").to_csv(
+        output / "validation_errors.csv", index=False,
+    )
+    errors.to_csv(output / "validation_errors_by_model.csv", index=False)
     joblib_path = repo_path(config["artifacts"]["purchase_pipeline"])
     joblib_path.parent.mkdir(parents=True, exist_ok=True)
     dataset_path = repo_path(config["dataset"]["raw_path"])
@@ -240,13 +310,21 @@ def run_member4_experiment(config=None, output_dir=None, *, jobs=1):
         "positive_class": True,
         "probability_meaning": "estimated probability that Revenue is True",
         "feature_order": list(SESSION_COLUMNS),
-        "baseline_validation_at_0_5": baseline_validation,
+        "baseline_validation_at_0_5": baseline_default,
+        "baseline_validation_at_0_20": baseline_member2,
+        "baseline_test_at_0_20": baseline_test,
         "validation_metrics": comparison.iloc[0].to_dict(),
+        "validation_full_vs_selected": (
+            feature_sets.to_dict(orient="records") if feature_sets is not None else None
+        ),
         "test_metrics_once_after_selection": test_metrics,
         "test_rows": len(test_y),
         "dataset_sha256": dataset_sha256,
         "cleaned_rows": len(sessions),
         "split_rows": {name: len(rows) for name, rows in partitions.items()},
+        "split_purchase_sessions": {
+            name: int(labels.loc[rows].sum()) for name, rows in partitions.items()
+        },
         "split_seed": config["split"]["seed"],
         "experiment_seed": config["experiment_seed"],
         "environment": {"python": platform.python_version(), "scikit_learn": sklearn.__version__,
@@ -291,8 +369,13 @@ def run_member4_experiment(config=None, output_dir=None, *, jobs=1):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Train and compare the purchase classifiers.")
     parser.add_argument("--jobs", type=int, default=1, help="Worker processes for CV and importance.")
+    parser.add_argument(
+        "--compare-selected", action="store_true",
+        help="Run the validation-only feature comparison using Member 5's selector.",
+    )
     args = parser.parse_args()
     try:
-        print(json.dumps(run_member4_experiment(jobs=args.jobs), indent=2))
-    except FileNotFoundError as exc:
+        result = run_member4_experiment(jobs=args.jobs, compare_selected=args.compare_selected)
+        print(json.dumps(result, indent=2))
+    except (FileNotFoundError, NotImplementedError) as exc:
         raise SystemExit(str(exc)) from exc
