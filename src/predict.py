@@ -33,3 +33,10 @@ def predict_purchase(pipeline: Pipeline, session: Mapping[str, object]) -> float
     if not isfinite(probability) or not 0 <= probability <= 1:
         raise ValueError("The purchase pipeline returned an invalid probability.")
     return probability
+
+
+def predict_purchase_label(pipeline: Pipeline, session: Mapping[str, object], *, threshold: float) -> bool:
+    """Apply the validation-selected cutoff to a purchase probability."""
+    if not 0 <= threshold <= 1:
+        raise ValueError("Threshold must be between 0 and 1.")
+    return predict_purchase(pipeline, session) >= threshold

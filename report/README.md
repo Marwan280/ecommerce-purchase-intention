@@ -7,3 +7,4 @@ The report covers data, methodology, results, five actionable findings, limitati
 ## Draft sections
 
 - **Member 1:** [member1_report_section.md](member1_report_section.md) — Introduction, dataset provenance, data quality audit & Member 3 handoff, 6 EDA figure interpretations, 3 actionable insights, and 2 prioritized limitations/future-work plans.
+- **Member 4:** [member4_report_section.md](member4_report_section.md) covers tuning, classifier comparison, held-out evaluation and the app handoff.
