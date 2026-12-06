@@ -45,12 +45,13 @@ def train_baseline():
     return model, X, y, partitions
 
 
-def evaluate_baseline(model, X, y, rows):
+def evaluate_baseline(model, X, y, rows, threshold: float):
     actual = y.loc[rows]
     probabilities = model.predict_proba(X.loc[rows])[:, 1]
-    predictions = model.predict(X.loc[rows])
+    predictions = (probabilities >= threshold).astype(int)
 
     results = {
+        "Threshold": threshold,
         "ROC-AUC": roc_auc_score(actual, probabilities),
         "PR-AUC": average_precision_score(actual, probabilities),
         "Precision": precision_score(actual, predictions, zero_division=0),
@@ -60,7 +61,6 @@ def evaluate_baseline(model, X, y, rows):
     }
 
     return results
-
 
 
 def get_error_examples(model, X, y, rows, threshold=0.2):
@@ -84,26 +84,22 @@ def get_error_examples(model, X, y, rows, threshold=0.2):
     return false_positives, false_negatives
 
 
-
 if __name__ == "__main__":
     model, X, y, partitions = train_baseline()
 
     validation_rows = partitions["validation"]
-    actual = y.loc[validation_rows]
-    probabilities = model.predict_proba(X.loc[validation_rows])[:, 1]
 
-    print("Threshold Analysis")
+    print("Validation Evaluation")
+    validation_results = evaluate_baseline(
+        model, X, y, validation_rows, threshold=0.20
+    )
 
-    for threshold in [0.5, 0.4, 0.3, 0.2, 0.1]:
-        predictions = (probabilities >= threshold).astype(int)
-
-        print(f"\nThreshold: {threshold}")
-        print("Precision:", precision_score(actual, predictions, zero_division=0))
-        print("Recall:", recall_score(actual, predictions, zero_division=0))
-        print("F1-score:", f1_score(actual, predictions, zero_division=0))
+    for metric, value in validation_results.items():
+        print(f"{metric}:")
+        print(value)
 
     false_positives, false_negatives = get_error_examples(
-        model, X, y, validation_rows, threshold=0.2
+        model, X, y, validation_rows, threshold=0.20
     )
 
     print("\nFalse Positives:")
@@ -117,21 +113,12 @@ if __name__ == "__main__":
 
     # Final evaluation on the untouched test set
     test_rows = partitions["test"]
-    test_actual = y.loc[test_rows]
-    test_probabilities = model.predict_proba(X.loc[test_rows])[:, 1]
 
     print("\nFinal Test Evaluation")
+    test_results = evaluate_baseline(
+        model, X, y, test_rows, threshold=0.20
+    )
 
-    print("ROC-AUC:", roc_auc_score(test_actual, test_probabilities))
-    print("PR-AUC:", average_precision_score(test_actual, test_probabilities))
-
-    for threshold in [0.5, 0.2]:
-        test_predictions = (test_probabilities >= threshold).astype(int)
-
-        print(f"\nThreshold: {threshold}")
-        print("Precision:", precision_score(test_actual, test_predictions, zero_division=0))
-        print("Recall:", recall_score(test_actual, test_predictions, zero_division=0))
-        print("F1-score:", f1_score(test_actual, test_predictions, zero_division=0))
-        print("Confusion Matrix:")
-        print(confusion_matrix(test_actual, test_predictions))
-
+    for metric, value in test_results.items():
+        print(f"{metric}:")
+        print(value)
