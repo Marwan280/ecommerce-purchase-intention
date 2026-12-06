@@ -121,11 +121,21 @@
               <div class="metric">
                 <dt>{{ title }}</dt>
                 {% if key in results %}
-                  <dd>{{ results[key] }}</dd>
-                  <dd class="metric-description">
-                    {{ description }}
-                    {% if key == "segment" %}Profile details are pending.{% endif %}
-                  </dd>
+                  {% if key == "segment" and segment_profile %}
+                    <dd class="metric-segment-name">{{ segment_profile.display_name }}</dd>
+                    <dd class="metric-description">{{ segment_profile.description }}</dd>
+                  {% else %}
+                    <dd>{{ results[key] }}</dd>
+                    <dd class="metric-description">
+                      {% if key == "probability" and purchase_cutoff is not none %}
+                        {{ "Purchase predicted" if purchase_prediction else "Below purchase cutoff" }}.
+                        Model cutoff {{ "%.2f" | format(purchase_cutoff * 100) }}%.
+                      {% else %}
+                        {{ description }}
+                        {% if key == 'segment' %}Profile details are pending.{% endif %}
+                      {% endif %}
+                    </dd>
+                  {% endif %}
                 {% else %}
                   <dd class="metric-pending"><span aria-hidden="true">—</span><span class="sr-only">Pending</span></dd>
                   <dd class="metric-description">
@@ -137,6 +147,35 @@
               </div>
             {% endfor %}
           </dl>
+
+          {% if segment_profiles and segment_profile %}
+            <section class="session-activity" aria-labelledby="segments-title">
+              <h3 id="segments-title">Visitor segment comparison</h3>
+              <p class="chart-note">Observed rates from the validation sessions.</p>
+              {% for title, field in (
+                ("Purchase conversion", "validation_conversion_rate"),
+                ("Share of sessions", "validation_session_share")
+              ) %}
+                <details name="segment-view"{% if loop.first %} open{% endif %}>
+                  <summary>{{ title }}</summary>
+                  <ul class="activity-bars segment-bars">
+                    {% for profile in segment_profiles %}
+                      {% set percentage = "%.2f" | format(profile[field] * 100) %}
+                      <li class="{{ 'segment-assigned' if profile.cluster == segment_profile.cluster }}">
+                        <span>{{ profile.display_name }}
+                          {% if profile.cluster == segment_profile.cluster %}<small>This session</small>{% endif %}
+                        </span>
+                        <span class="bar-track" aria-hidden="true">
+                          <span class="bar-fill" style="width: {{ percentage }}%"></span>
+                        </span>
+                        <span class="bar-value">{{ percentage }}%</span>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                </details>
+              {% endfor %}
+            </section>
+          {% endif %}
 
           {% if activity %}
             <section class="session-activity" aria-labelledby="activity-title">

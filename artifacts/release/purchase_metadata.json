@@ -1,0 +1,197 @@
+{
+  "selected_model": "random_forest",
+  "selection_rule": "highest validation average precision; then ROC-AUC; then F1",
+  "threshold": 0.20471045348366396,
+  "threshold_rule": "maximize validation F1; ties prefer precision, then higher cutoff",
+  "positive_class": true,
+  "probability_meaning": "estimated probability that Revenue is True",
+  "feature_order": [
+    "Administrative",
+    "Administrative_Duration",
+    "Informational",
+    "Informational_Duration",
+    "ProductRelated",
+    "ProductRelated_Duration",
+    "BounceRates",
+    "ExitRates",
+    "SpecialDay",
+    "Month",
+    "OperatingSystems",
+    "Browser",
+    "Region",
+    "TrafficType",
+    "VisitorType",
+    "Weekend"
+  ],
+  "baseline_validation_at_0_5": {
+    "threshold": 0.5,
+    "roc_auc": 0.7556905877294227,
+    "average_precision": 0.34054633760105835,
+    "precision": 0.46875,
+    "recall": 0.05244755244755245,
+    "f1": 0.09433962264150944,
+    "confusion_matrix": [
+      [
+        1528,
+        17
+      ],
+      [
+        271,
+        15
+      ]
+    ]
+  },
+  "baseline_validation_at_0_20": {
+    "threshold": 0.2,
+    "roc_auc": 0.7556905877294227,
+    "average_precision": 0.34054633760105835,
+    "precision": 0.30642504118616143,
+    "recall": 0.6503496503496503,
+    "f1": 0.4165733482642777,
+    "confusion_matrix": [
+      [
+        1124,
+        421
+      ],
+      [
+        100,
+        186
+      ]
+    ]
+  },
+  "baseline_test_at_0_20": {
+    "threshold": 0.2,
+    "roc_auc": 0.7500712879353655,
+    "average_precision": 0.3297100761236813,
+    "precision": 0.2967409948542024,
+    "recall": 0.6048951048951049,
+    "f1": 0.39815880322209435,
+    "confusion_matrix": [
+      [
+        1135,
+        410
+      ],
+      [
+        113,
+        173
+      ]
+    ]
+  },
+  "validation_metrics": {
+    "model": "random_forest",
+    "best_cv_average_precision": 0.3910208476156111,
+    "tuning_seconds": 94.05132899992168,
+    "threshold": 0.20471045348366396,
+    "best_params": {
+      "model__class_weight": null,
+      "model__max_depth": 12,
+      "model__min_samples_leaf": 1,
+      "model__n_estimators": 200
+    },
+    "roc_auc": 0.7838029284631227,
+    "average_precision": 0.3792514019541015,
+    "precision": 0.3280141843971631,
+    "recall": 0.6468531468531469,
+    "f1": 0.43529411764705883,
+    "confusion_matrix": [
+      [
+        1166,
+        379
+      ],
+      [
+        101,
+        185
+      ]
+    ]
+  },
+  "validation_full_vs_selected": [
+    {
+      "model": "random_forest",
+      "feature_set": "full",
+      "n_features": 79,
+      "threshold": 0.20471045348366396,
+      "roc_auc": 0.7838029284631227,
+      "average_precision": 0.3792514019541015,
+      "precision": 0.3280141843971631,
+      "recall": 0.6468531468531469,
+      "f1": 0.43529411764705883,
+      "confusion_matrix": [
+        [
+          1166,
+          379
+        ],
+        [
+          101,
+          185
+        ]
+      ]
+    },
+    {
+      "model": "random_forest",
+      "feature_set": "selected",
+      "n_features": 40,
+      "threshold": 0.2085348463179396,
+      "roc_auc": 0.7847308031774051,
+      "average_precision": 0.3823396211154178,
+      "precision": 0.3357798165137615,
+      "recall": 0.6398601398601399,
+      "f1": 0.4404332129963899,
+      "confusion_matrix": [
+        [
+          1183,
+          362
+        ],
+        [
+          103,
+          183
+        ]
+      ]
+    }
+  ],
+  "test_metrics_once_after_selection": {
+    "roc_auc": 0.7689229863987146,
+    "average_precision": 0.3738285922027821,
+    "precision": 0.3103448275862069,
+    "recall": 0.6293706293706294,
+    "f1": 0.41570438799076215,
+    "confusion_matrix": [
+      [
+        1145,
+        400
+      ],
+      [
+        106,
+        180
+      ]
+    ]
+  },
+  "test_rows": 1831,
+  "dataset_sha256": "b3055ee355f59134d851d32641183cb4a8b45def7124d2f50442a042f358e0d9",
+  "cleaned_rows": 12205,
+  "split_rows": {
+    "train": 8543,
+    "validation": 1831,
+    "test": 1831
+  },
+  "split_purchase_sessions": {
+    "train": 1336,
+    "validation": 286,
+    "test": 286
+  },
+  "split_seed": 42,
+  "experiment_seed": 42,
+  "environment": {
+    "python": "3.12.10",
+    "scikit_learn": "1.8.0",
+    "pandas": "3.1.2",
+    "numpy": "2.5.5"
+  },
+  "cv": "5-fold stratified CV on training rows; average precision; preprocessing fitted within each fold",
+  "imbalance_comparison": "Grid searches compare class_weight=None and class_weight='balanced'",
+  "artifact_sha256": "c68e9222bc56017d129c1f29c045512c1b3fdc6b39f6e1dc99f71b7833ef3f08",
+  "app_example": {
+    "input_file": "app/example_session.json",
+    "probability": 0.06464039702226596,
+    "purchase_at_selected_threshold": false
+  }
+}
