@@ -25,6 +25,10 @@
     <div class="page-heading">
       <h1>Purchase prediction</h1>
       <p>Estimate purchase likelihood and identify the visitor segment for a recorded browsing session.</p>
+      <nav class="tool-nav" aria-label="Analysis tools">
+        <a href="{{ url_for('assistant') }}">Data mining assistant</a>
+        <a href="{{ url_for('what_if') }}">What-if simulator</a>
+      </nav>
     </div>
 
     <div class="workspace">
@@ -90,6 +94,9 @@
 
         <footer class="form-actions">
           <a class="reset" href="{{ url_for('index') }}">Reset inputs</a>
+          <button class="secondary-button" type="submit" formaction="{{ url_for('what_if') }}">
+            Use in what-if
+          </button>
           <button type="submit">{{ "Score session" if available else "Validate session" }}</button>
         </footer>
       </form>

@@ -469,6 +469,105 @@ button:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.tool-nav, .scenario-links {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .65rem 1.1rem;
+  margin-top: 1rem;
+  font-size: .9rem;
+}
+
+.tool-nav a, .answer-body a {
+  color: var(--accent);
+  font-weight: 650;
+  text-underline-offset: .2em;
+}
+
+.tool-nav [aria-current="page"] {
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.scenario-links {
+  margin: 0 0 1rem;
+  color: var(--muted);
+}
+
+.secondary-button {
+  border: 1px solid #ced8e6;
+  border-radius: .43rem;
+  padding: .45rem .75rem;
+  color: var(--accent);
+  background: white;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.secondary-button:hover {
+  background: #f0f4ff;
+}
+
+button:disabled {
+  opacity: .55;
+  cursor: default;
+}
+
+.example-questions {
+  display: grid;
+  gap: .6rem;
+}
+
+.example-questions button {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.answer-body {
+  padding: 1.15rem 1.35rem;
+  border-top: 1px solid var(--border);
+}
+
+.field-origin {
+  margin: .25rem 0 0;
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+.comparison-chart {
+  display: grid;
+  gap: .8rem;
+  margin: 0;
+}
+
+.comparison-chart div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .25rem .75rem;
+}
+
+.comparison-chart dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.comparison-chart .bar-track {
+  grid-column: 1 / -1;
+  height: .65rem;
+}
+
+.comparison-chart div:first-child .bar-fill {
+  background: #647898;
+}
+
+.comparison-scale {
+  display: flex;
+  justify-content: space-between;
+  margin: .2rem 0 1rem;
+  color: var(--muted);
+  font-size: .78rem;
+}
+
 .metric dd.metric-segment-name {
   font-size: 1.125rem;
   line-height: 1.3;

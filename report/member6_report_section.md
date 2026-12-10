@@ -24,6 +24,29 @@ Open Load example and select Score session. The shared session scores 6.4640397%
 3. Try an out-of-range Bounce rate. Show the validation error, then restore the example and verify a successful submission.
 4. Explain why comparing observed segment conversion rates cannot establish the effect of a marketing intervention.
 
+## Bonus demonstration
+
+Open **Data mining assistant**, ask each question, and open its evidence link to verify the result. The assistant uses TF-IDF to match natural-language questions to supported topics and reads the answer values from the tracked evidence files.
+
+| Question | Expected answer | Evidence |
+| --- | --- | --- |
+| What is the overall conversion rate? | 1,908 of 12,330 raw sessions ended in a purchase (15.47%). | [Dataset audit](../outputs/tables/data_quality_report.json) |
+| Do new or returning visitors buy more often? | The observed conversion rate was 24.91% for new visitors and 13.93% for returning visitors. | [Visitor-type summary](../outputs/tables/visitortype_summary.csv) |
+| How does product browsing differ between buyers and non-buyers? | Purchasing sessions had medians of 29 product pages and 1,109.91 seconds. The medians for other sessions were 16 pages and 510.19 seconds. | [Browsing metrics by purchase outcome](../outputs/tables/revenue_metric_comparison.csv) |
+| Which classifier was selected and how did it perform? | Random Forest was selected. On the held-out test it reached 0.7689 ROC-AUC and 0.3738 average precision. | [Released classifier metadata](../artifacts/release/purchase_metadata.json) |
+
+Ask "How much revenue in dollars did new visitors generate?" to show how the assistant responds when the project does not provide the requested evidence.
+
+Open **What-if simulator** and load each scenario, then select **Compare probabilities**. Each starts from the same [example session](../app/example_session.json) at 6.46%. Changes are computed before rounding to percentage points.
+
+| Scenario | Edited inputs | Modified probability | Change | Interpretation |
+| --- | --- | ---: | ---: | --- |
+| More product browsing | 15 → 30 product pages and 406.575 → 900 seconds | 9.81% | +3.35 pp | The model scored the combined change in browsing depth and duration higher for this session. |
+| Lower bounce and exit rates | Bounce 1.90% → 0.50%, exit 3.24% → 1.50% | 15.47% | +9.01 pp | This produced the largest increase of the three scenarios. It is consistent with the lower observed exit rates for purchasing sessions. |
+| New visitor | Returning visitor → New visitor | 11.55% | +5.09 pp | Changing only the visitor category increased the score for this example. |
+
+For both joint edits, the comparison measures the combined model response. These estimates describe the behavior of the released model on one example and cannot establish that changing a field will cause more purchases. The Flask tests check all three comparisons against the released classifier and verify the assistant's evidence links and unsupported-question behavior.
+
 ## Limitation and future work
 
 The input schema describes recorded browser sessions. Some fields may be unavailable early enough for a live purchase intervention. Capture a second dataset of session snapshots at a defined scoring point, train using only features available then, and compare held-out average precision and calibration with the current workflow. This would establish what users can expect from earlier scoring.

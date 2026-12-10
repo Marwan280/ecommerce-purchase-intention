@@ -1,9 +1,11 @@
-"""Proposed Member 3 entry point for evaluating changes to a session."""
+"""Evaluate two sessions with the same fitted purchase pipeline."""
 
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from sklearn.pipeline import Pipeline
+
+from src.predict import predict_purchase
 
 
 @dataclass(frozen=True)
@@ -16,5 +18,9 @@ class WhatIfResult:
 def compare_sessions(
     pipeline: Pipeline, original: Mapping[str, object], modified: Mapping[str, object]
 ) -> WhatIfResult:
-    """Use predict_purchase twice. The change is modified minus original, on a 0–1 probability scale."""
-    raise NotImplementedError("What-If Analysis implementation is pending.")
+    """Return both probabilities and the signed difference on the 0–1 scale."""
+    original_probability = predict_purchase(pipeline, original)
+    modified_probability = predict_purchase(pipeline, modified)
+    return WhatIfResult(
+        original_probability, modified_probability, modified_probability - original_probability,
+    )
