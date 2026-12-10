@@ -1,0 +1,152 @@
+{
+  "run_metadata": {
+    "run_id": "2026-12-06T16:26:54Z_c53429e",
+    "generated_at_utc": "2026-12-06T16:26:54Z",
+    "git_commit": "c53429e",
+    "experiment_seed": 42,
+    "dataset_path": "data/raw/online_shoppers_intention.csv",
+    "pipeline_artifact": "artifacts/segment_pipeline.joblib",
+    "pipeline_sha256": "1e9d038cae39490ae9afb2cd53b22230f16d5816ca4e100a33673076d8645444"
+  },
+  "chosen_k": 2,
+  "example_session_verification": {
+    "session_file": "app/example_session.json",
+    "expected_cluster": 0,
+    "display_name": "Engaged Browsers & Buyers"
+  },
+  "clusters": {
+    "0": {
+      "cluster": 0,
+      "display_name": "Engaged Browsers & Buyers",
+      "description": "Primary session segment with active product exploration, low bounce and exit rates, and higher observed conversion.",
+      "train_sessions": 8018,
+      "train_session_share": 0.9385,
+      "train_conversion_rate": 0.1665,
+      "validation_sessions": 1713,
+      "validation_session_share": 0.9356,
+      "validation_conversion_rate": 0.1658
+    },
+    "1": {
+      "cluster": 1,
+      "display_name": "High-Bounce Quick Exits",
+      "description": "Smaller session segment characterized by elevated bounce and exit rates, minimal product page views, and low observed conversion.",
+      "train_sessions": 525,
+      "train_session_share": 0.0615,
+      "train_conversion_rate": 0.0019,
+      "validation_sessions": 118,
+      "validation_session_share": 0.0644,
+      "validation_conversion_rate": 0.0169
+    }
+  },
+  "candidate_metrics": [
+    {
+      "k": 2,
+      "inertia": 133362.42,
+      "silhouette_score": 0.6099,
+      "min_cluster_share": 0.0615,
+      "max_cluster_share": 0.9385
+    },
+    {
+      "k": 3,
+      "inertia": 102096.3,
+      "silhouette_score": 0.3303,
+      "min_cluster_share": 0.0604,
+      "max_cluster_share": 0.7513
+    },
+    {
+      "k": 4,
+      "inertia": 89364.49,
+      "silhouette_score": 0.3201,
+      "min_cluster_share": 0.06,
+      "max_cluster_share": 0.6694
+    },
+    {
+      "k": 5,
+      "inertia": 79759.42,
+      "silhouette_score": 0.2384,
+      "min_cluster_share": 0.0535,
+      "max_cluster_share": 0.5156
+    },
+    {
+      "k": 6,
+      "inertia": 73568.47,
+      "silhouette_score": 0.1905,
+      "min_cluster_share": 0.0508,
+      "max_cluster_share": 0.4041
+    },
+    {
+      "k": 7,
+      "inertia": 70122.26,
+      "silhouette_score": 0.1786,
+      "min_cluster_share": 0.048,
+      "max_cluster_share": 0.3225
+    },
+    {
+      "k": 8,
+      "inertia": 67480.03,
+      "silhouette_score": 0.1527,
+      "min_cluster_share": 0.0457,
+      "max_cluster_share": 0.2628
+    }
+  ],
+  "train_profiles": [
+    {
+      "cluster": 0,
+      "sessions": 8018,
+      "conversion_rate": 0.1665,
+      "median_product_pages": 20.0,
+      "median_product_duration": 686.0361,
+      "median_bounce_rate": 0.0015,
+      "median_exit_rate": 0.0235,
+      "returning_visitor_rate": 0.8515,
+      "weekend_rate": 0.2358,
+      "session_share": 0.9385,
+      "display_name": "Engaged Browsers & Buyers",
+      "description": "Primary session segment with active product exploration, low bounce and exit rates, and higher observed conversion."
+    },
+    {
+      "cluster": 1,
+      "sessions": 525,
+      "conversion_rate": 0.0019,
+      "median_product_pages": 1.0,
+      "median_product_duration": 0.0,
+      "median_bounce_rate": 0.2,
+      "median_exit_rate": 0.2,
+      "returning_visitor_rate": 0.939,
+      "weekend_rate": 0.1867,
+      "session_share": 0.0615,
+      "display_name": "High-Bounce Quick Exits",
+      "description": "Smaller session segment characterized by elevated bounce and exit rates, minimal product page views, and low observed conversion."
+    }
+  ],
+  "validation_profiles": [
+    {
+      "cluster": 0,
+      "sessions": 1713,
+      "conversion_rate": 0.1658,
+      "median_product_pages": 20.0,
+      "median_product_duration": 682.2,
+      "median_bounce_rate": 0.0022,
+      "median_exit_rate": 0.0239,
+      "returning_visitor_rate": 0.8412,
+      "weekend_rate": 0.2428,
+      "session_share": 0.9356,
+      "display_name": "Engaged Browsers & Buyers",
+      "description": "Primary session segment with active product exploration, low bounce and exit rates, and higher observed conversion."
+    },
+    {
+      "cluster": 1,
+      "sessions": 118,
+      "conversion_rate": 0.0169,
+      "median_product_pages": 1.5,
+      "median_product_duration": 0.0,
+      "median_bounce_rate": 0.2,
+      "median_exit_rate": 0.2,
+      "returning_visitor_rate": 0.9831,
+      "weekend_rate": 0.1525,
+      "session_share": 0.0644,
+      "display_name": "High-Bounce Quick Exits",
+      "description": "Smaller session segment characterized by elevated bounce and exit rates, minimal product page views, and low observed conversion."
+    }
+  ]
+}

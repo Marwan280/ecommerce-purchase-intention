@@ -6,5 +6,6 @@ data/raw/
 data/processed/
 experiments/local/
 artifacts/*.joblib
+artifacts/*.json
 notebooks/
 tests/

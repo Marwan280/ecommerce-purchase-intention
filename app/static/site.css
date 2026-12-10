@@ -469,6 +469,35 @@ button:hover {
   font-variant-numeric: tabular-nums;
 }
 
+.metric dd.metric-segment-name {
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.chart-note {
+  margin: -.35rem 0 .5rem;
+  color: var(--muted);
+  font-size: .8125rem;
+}
+
+.segment-bars li {
+  grid-template-columns: minmax(7rem, 2fr) minmax(1rem, 1fr) auto;
+}
+
+.segment-bars small {
+  display: block;
+  color: var(--accent);
+  font-size: .75rem;
+}
+
+.segment-bars .bar-fill {
+  opacity: .48;
+}
+
+.segment-assigned .bar-fill {
+  opacity: 1;
+}
+
 @media (max-width: 55rem) {
   .workspace {
     grid-template-columns: 1fr;

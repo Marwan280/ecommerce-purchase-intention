@@ -141,7 +141,7 @@ class FoundationTests(unittest.TestCase):
 
     def test_app_validates_sessions_while_artifacts_are_pending(self):
         with tempfile.TemporaryDirectory() as directory:
-            with patch("app.index.repo_path", side_effect=lambda path: Path(directory) / Path(path).name):
+            with patch("app.index.scoring_artifact", side_effect=lambda path: Path(directory) / Path(path).name):
                 client = web_app.test_client()
                 page = client.get("/")
                 self.assertEqual(page.status_code, 200)
@@ -182,7 +182,7 @@ class FoundationTests(unittest.TestCase):
         payload = example_form_values()
         self.assertEqual(parse_session(MultiDict(payload)), expected)
         with tempfile.TemporaryDirectory() as directory:
-            with patch("app.index.repo_path", side_effect=lambda name: Path(directory) / Path(name).name):
+            with patch("app.index.scoring_artifact", side_effect=lambda name: Path(directory) / Path(name).name):
                 client = web_app.test_client()
                 page = client.get("/?example=1")
                 self.assertEqual(page.status_code, 200)
@@ -208,7 +208,7 @@ class FoundationTests(unittest.TestCase):
             }
             purchase_path = paths[config["artifacts"]["purchase_pipeline"]]
             segment_path = paths[config["artifacts"]["segment_pipeline"]]
-            with patch("app.index.repo_path", side_effect=paths.__getitem__):
+            with patch("app.index.scoring_artifact", side_effect=paths.__getitem__):
                 client = web_app.test_client()
                 joblib.dump(purchase, purchase_path)
                 purchase_only = client.post("/", data=payload)
@@ -240,7 +240,7 @@ class FoundationTests(unittest.TestCase):
             }
             joblib.dump(purchase, paths[config["artifacts"]["purchase_pipeline"]])
             joblib.dump(segmenter, paths[config["artifacts"]["segment_pipeline"]])
-            with patch("app.index.repo_path", side_effect=paths.__getitem__):
+            with patch("app.index.scoring_artifact", side_effect=paths.__getitem__):
                 response = web_app.test_client().post("/", data=dict(SESSION, Weekend="false"))
                 self.assertEqual(response.status_code, 200)
                 self.assertIn(f"<dd>{predict_purchase(purchase, SESSION):.1%}</dd>".encode(), response.data)
