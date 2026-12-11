@@ -7,11 +7,13 @@ from pathlib import Path
 from flask import Flask, render_template, request
 from werkzeug.datastructures import MultiDict
 
-from src.config import load_config, repo_path
+from app.scoring import open_scoring_model, scoring_artifact
+from src.config import load_config
 from src.data import (
-    CATEGORY_CODES, CHOICES, COUNTS, RATES, SESSION_COLUMNS, SessionFieldError, session_frame,
+    CATEGORY_CODES, CHOICES, COUNTS, MAX_SESSION_NUMBER, RATES, SESSION_COLUMNS, SessionFieldError,
+    session_frame,
 )
-from src.predict import load_pipeline, predict_purchase
+from src.predict import predict_purchase
 from src.segmentation import assign_segment
 
 
@@ -119,13 +121,17 @@ def session_activity(session: dict[str, object]) -> dict[str, list[dict]]:
 def index():
     artifacts = load_config()["artifacts"]
     model_paths = {
-        name: repo_path(artifacts[artifact])
+        name: scoring_artifact(artifacts[artifact])
         for name, (artifact, _) in SCORERS.items()
     }
     available = {name for name, path in model_paths.items() if path.is_file()}
     sample = request.method == "GET" and request.args.get("example") == "1"
     values = example_form_values() if sample else {}
     results = {}
+    purchase_cutoff = None
+    purchase_prediction = None
+    segment_profile = None
+    segment_profiles = []
     model_errors = set()
     activity = None
     field_error = None
@@ -148,11 +154,22 @@ def index():
             for name in available:
                 _, score = SCORERS[name]
                 try:
-                    value = score(load_pipeline(model_paths[name]), session)
-                    results[name] = f"{value:.1%}" if name == "probability" else value
+                    pipeline, metadata = open_scoring_model(name, model_paths[name])
+                    value = score(pipeline, session)
+                    if name == "probability":
+                        if metadata is not None:
+                            purchase_cutoff = metadata["threshold"]
+                            purchase_prediction = value >= purchase_cutoff
+                        results[name] = f"{value:.1%}"
+                    else:
+                        if metadata is not None:
+                            profiles = metadata["clusters"]
+                            segment_profile = profiles[str(value)]
+                            segment_profiles = sorted(profiles.values(), key=lambda row: row["cluster"])
+                        results[name] = value
                 except (
                     OSError, pickle.UnpicklingError, EOFError, ImportError,
-                    AttributeError, OverflowError, TypeError, ValueError,
+                    AttributeError, KeyError, OverflowError, TypeError, ValueError,
                 ):
                     app.logger.exception("%s pipeline could not score the session", name)
                     model_errors.add(name)
@@ -167,10 +184,15 @@ def index():
         integer_columns=INTEGER_COLUMNS,
         category_codes=CATEGORY_CODES,
         rate_columns=RATES,
+        max_session_number=MAX_SESSION_NUMBER,
         values=values,
         sample=sample,
         available=available,
         results=results,
+        purchase_cutoff=purchase_cutoff,
+        purchase_prediction=purchase_prediction,
+        segment_profile=segment_profile,
+        segment_profiles=segment_profiles,
         model_errors=model_errors,
         activity=activity,
         field_error=field_error,

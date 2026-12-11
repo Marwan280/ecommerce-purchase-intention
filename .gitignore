@@ -10,4 +10,5 @@ data/raw/
 data/processed/
 artifacts/*
 !artifacts/README.md
+!artifacts/release/
 experiments/local/
