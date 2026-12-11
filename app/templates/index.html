@@ -74,7 +74,7 @@
                              min="{{ 1 if name in category_codes else 0 }}"
                              step="{{ '1' if name in integer_columns else 'any' }}"
                              inputmode="{{ 'numeric' if name in integer_columns else 'decimal' }}"
-                             {% if name in rate_columns %}max="1"{% endif %}
+                             max="{{ 1 if name in rate_columns else max_session_number }}"
                              {% if invalid %}aria-invalid="true"{% endif %}
                              {% if help_ids %}aria-describedby="{{ help_ids | trim }}"{% endif %}>
                     {% endif %}

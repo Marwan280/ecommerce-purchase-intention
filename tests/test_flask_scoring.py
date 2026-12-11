@@ -37,13 +37,20 @@ class FlaskScoringTests(unittest.TestCase):
         self.assertIn('name="activity-view"', page)
 
     def test_invalid_input_is_rejected_before_scoring(self):
-        data = example_form_values()
-        data["BounceRates"] = "1.1"
+        invalid_values = (
+            ("BounceRates", "1.1", b"Check bounce rate"),
+            ("ProductRelated", "9" * 100, b"Check product pages"),
+            ("OperatingSystems", "9" * 100, b"Check operating system code"),
+            ("ProductRelated_Duration", "1e308", b"Check product duration"),
+        )
         with patch("app.index.open_scoring_model") as load:
-            response = self.client.post("/", data=data)
-        self.assertEqual(response.status_code, 400)
-        self.assertIn(b"Check bounce rate", response.data)
-        load.assert_not_called()
+            for field, value, message in invalid_values:
+                with self.subTest(field=field):
+                    data = example_form_values() | {field: value}
+                    response = self.client.post("/", data=data)
+                    self.assertEqual(response.status_code, 400)
+                    self.assertIn(message, response.data)
+            load.assert_not_called()
 
     def test_model_failure_keeps_other_prediction_available(self):
         load_model = scoring.open_scoring_model

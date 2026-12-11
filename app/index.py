@@ -10,7 +10,8 @@ from werkzeug.datastructures import MultiDict
 from app.scoring import open_scoring_model, scoring_artifact
 from src.config import load_config
 from src.data import (
-    CATEGORY_CODES, CHOICES, COUNTS, RATES, SESSION_COLUMNS, SessionFieldError, session_frame,
+    CATEGORY_CODES, CHOICES, COUNTS, MAX_SESSION_NUMBER, RATES, SESSION_COLUMNS, SessionFieldError,
+    session_frame,
 )
 from src.predict import predict_purchase
 from src.segmentation import assign_segment
@@ -183,6 +184,7 @@ def index():
         integer_columns=INTEGER_COLUMNS,
         category_codes=CATEGORY_CODES,
         rate_columns=RATES,
+        max_session_number=MAX_SESSION_NUMBER,
         values=values,
         sample=sample,
         available=available,
