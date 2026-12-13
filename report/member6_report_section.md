@@ -26,11 +26,13 @@ Open Load example and select Score session. The shared session scores 6.4640397%
 
 ## Bonus demonstration
 
-Open **Data mining assistant**, ask each question, and open its evidence link to verify the result. The assistant uses TF-IDF to match natural-language questions to supported topics and reads the answer values from the tracked evidence files.
+Open **Data mining assistant**, ask each question, and open its evidence link to verify the result. The assistant looks up purchase counts for a named month in the monthly table. It uses TF-IDF to match other supported questions to tracked evidence.
 
 | Question | Expected answer | Evidence |
 | --- | --- | --- |
 | What is the overall conversion rate? | 1,908 of 12,330 raw sessions ended in a purchase (15.47%). | [Dataset audit](../outputs/tables/data_quality_report.json) |
+| How many purchases were made in November? | 760 purchases from 2,998 sessions (25.35%). | [Monthly conversion summary](../outputs/tables/month_summary.csv) |
+| How many purchases were made in February? | 3 purchases from 184 sessions (1.63%). | [Monthly conversion summary](../outputs/tables/month_summary.csv) |
 | Do new or returning visitors buy more often? | The observed conversion rate was 24.91% for new visitors and 13.93% for returning visitors. | [Visitor-type summary](../outputs/tables/visitortype_summary.csv) |
 | How does product browsing differ between buyers and non-buyers? | Purchasing sessions had medians of 29 product pages and 1,109.91 seconds. The medians for other sessions were 16 pages and 510.19 seconds. | [Browsing metrics by purchase outcome](../outputs/tables/revenue_metric_comparison.csv) |
 | Which classifier was selected and how did it perform? | Random Forest was selected. On the held-out test it reached 0.7689 ROC-AUC and 0.3738 average precision. | [Released classifier metadata](../artifacts/release/purchase_metadata.json) |

@@ -34,6 +34,8 @@ SOURCES = {
 }
 EXAMPLE_QUESTIONS = (
     "What is the overall conversion rate?",
+    "How many purchases were made in November?",
+    "How many purchases were made in February?",
     "Do new or returning visitors buy more often?",
     "How does product browsing differ between buyers and non-buyers?",
     "Which classifier was selected and how did it perform?",
@@ -55,7 +57,7 @@ TOPICS = {
     ),
     "visitor": (
         r"\b(visitor types?|visitor groups?|new visitors?|returning visitors?|repeat visitors?)\b",
-        (EXAMPLE_QUESTIONS[1], "compare conversion rates by visitor type",
+        (EXAMPLE_QUESTIONS[3], "compare conversion rates by visitor type",
          "what percentage of returning visitors make a purchase", "who converts better new or returning visitors",
          "what is the new visitor conversion rate", "which visitor type is most likely to buy",
          "which visitor group converted more frequently"),
@@ -68,7 +70,7 @@ TOPICS = {
     ),
     "product": (
         r"\b(product pages?|product browsing|browsing depth|time spent|product related)\b",
-        (EXAMPLE_QUESTIONS[2], "how many product pages do buyers view", "do purchasers spend longer on product pages",
+        (EXAMPLE_QUESTIONS[4], "how many product pages do buyers view", "do purchasers spend longer on product pages",
          "what is the median time spent browsing products for buying and non buying sessions",
          "how does browsing depth relate to purchases"),
     ),
@@ -80,7 +82,7 @@ TOPICS = {
     ),
     "model": (
         r"\b(classifier|classifiers|model|random forest|roc auc|average precision)\b",
-        (EXAMPLE_QUESTIONS[3], "which model performed best", "what is the test roc auc of the random forest",
+        (EXAMPLE_QUESTIONS[5], "which model performed best", "what is the test roc auc of the random forest",
          "what is the model average precision on the held out test",
          "how accurate is the purchase prediction classifier", "what model predicts purchase probability"),
     ),
@@ -92,6 +94,23 @@ TOPICS = {
     ),
 }
 MAX_QUESTION_LENGTH = 300
+MONTH_NAMES = (
+    "january february march april may june july august september october november december"
+).split()
+MONTH_ALIASES = {
+    alias: month for month in MONTH_NAMES for alias in (month, month[:3])
+}
+MONTH_MENTION = re.compile(r"\b(?:" + "|".join(MONTH_ALIASES) + r")\b")
+MONTH_PURCHASE_QUESTION = re.compile(
+    r"(?:how many (?:purchases|conversions)(?: were (?:made|recorded|there)| happened| occurred|"
+    r" did (?:we|the store) (?:have|record|make|get))?"
+    r"|how many sessions (?:made a purchase|ended in a purchase|converted)"
+    r"|how many sessions (?:made|ended with) purchases"
+    r"|(?:what (?:was|is) )?(?:the )?(?:purchase|conversion) count"
+    r"|(?:what (?:was|is) )?(?:the )?(?:number|total) of purchases)"
+    r" (?:in|for|during) monthname"
+    r"|monthname (?:purchases|purchase count|conversions)"
+)
 
 
 def _normalize(question: str) -> str:
@@ -114,6 +133,15 @@ def answer_question(question: str, evidence: Mapping[str, Evidence]) -> Assistan
         return FALLBACK
 
     normalized = _normalize(question)
+    months = MONTH_MENTION.findall(normalized)
+    if months:
+        scoped_question = MONTH_MENTION.sub("monthname", normalized)
+        # The source contains monthly aggregates, with no dates or subgroup breakdowns.
+        if len(months) != 1 or re.search(r"\d", question) or not MONTH_PURCHASE_QUESTION.fullmatch(scoped_question):
+            return FALLBACK
+        finding = evidence.get(f"month:{MONTH_ALIASES[months[0]]}")
+        return AssistantAnswer(finding.summary, (finding.source,)) if finding else FALLBACK
+
     candidate_topics = {topic for topic, (pattern, _) in TOPICS.items() if re.search(pattern, normalized)}
     if not candidate_topics:
         return FALLBACK
@@ -181,7 +209,7 @@ def _months():
     lowest = min(rows, key=lambda row: float(row["conversion_rate_pct"]))
     most_sessions = max(rows, key=lambda row: int(row["sessions"]))
     most_purchases = max(rows, key=lambda row: int(row["conversions"]))
-    return {
+    findings = {
         "month": Evidence(
             f"{highest['Month']} had the highest observed conversion rate "
             f"({float(highest['conversion_rate_pct']):.2f}%) and {lowest['Month']} had the lowest "
@@ -191,6 +219,14 @@ def _months():
             "month",
         ),
     }
+    for row in rows:
+        month = MONTH_ALIASES[row["Month"].lower()]
+        findings[f"month:{month}"] = Evidence(
+            f"{month.title()} recorded {int(row['conversions']):,} purchases from "
+            f"{int(row['sessions']):,} sessions ({float(row['conversion_rate_pct']):.2f}% conversion).",
+            "month",
+        )
+    return findings
 
 
 def _activity():

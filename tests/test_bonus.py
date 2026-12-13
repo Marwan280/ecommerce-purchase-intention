@@ -17,10 +17,12 @@ class BonusTests(unittest.TestCase):
 
     def test_assistant_answers_from_published_results(self):
         examples = (
-            ("How many sessions made a purchase?", "dataset", ("1,908", "12,330", "15.47%")),
-            ("Which visitor group converted more frequently?", "visitor", ("24.91%", "13.93%")),
-            ("Do purchasers spend longer on product pages?", "activity", ("1,109.91", "510.19")),
-            ("Which model performed best?", "model", ("Random Forest", "0.7689", "0.3738")),
+            ("What is the overall conversion rate?", "dataset", ("1,908", "12,330", "15.47%")),
+            ("How many purchases were made in November?", "month", ("November recorded 760", "2,998", "25.35%")),
+            ("How many purchases were made in February?", "month", ("February recorded 3", "184", "1.63%")),
+            ("Do new or returning visitors buy more often?", "visitor", ("24.91%", "13.93%")),
+            ("How does product browsing differ between buyers and non-buyers?", "activity", ("29 product pages", "1,109.91", "16 pages", "510.19")),
+            ("Which classifier was selected and how did it perform?", "model", ("Random Forest", "0.7689", "0.3738")),
         )
         for question, source_id, expected in examples:
             with self.subTest(question=question):
@@ -35,10 +37,30 @@ class BonusTests(unittest.TestCase):
                     self.assertEqual(source.status_code, 200)
                     self.assertEqual(source.mimetype, "text/plain")
 
+    def test_month_evidence_matches_csv_and_overall_purchase_count_stays_unfiltered(self):
+        evidence = load_evidence()
+        with self.client.get("/assistant/evidence/month") as response:
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("Nov,2998,760,", response.get_data(as_text=True))
+            self.assertIn("Feb,184,3,", response.get_data(as_text=True))
+        overall = answer_question("How many sessions made a purchase?", evidence)
+        self.assertEqual(overall.evidence_ids, ("dataset",))
+        self.assertIn("1,908 of 12,330 raw sessions ended in a purchase (15.47%)", overall.text)
+        abbreviated = answer_question("How many purchases in Feb?", evidence)
+        self.assertEqual(abbreviated.evidence_ids, ("month",))
+        self.assertIn("February recorded 3 purchases", abbreviated.text)
+        without_months = {key: value for key, value in evidence.items() if value.source != "month"}
+        self.assertEqual(answer_question("How many purchases in November?", without_months), FALLBACK)
+
     def test_assistant_declines_unsupported_and_missing_evidence(self):
         evidence = load_evidence()
         for question in (
             "What was the weather in November?",
+            "How many purchases in January?",
+            "How many purchases in November 2020?",
+            "How many purchases in November and February?",
+            "How many purchases did returning visitors make in February?",
+            "How many purchases were made in November by returning visitors?",
             "How much revenue in dollars did new visitors generate?",
             "How many cars were sold in the dataset?",
             "How many sessions made a purchase after using a coupon?",

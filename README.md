@@ -34,7 +34,7 @@ Run `python -m notebook` from the same environment to open notebooks. Vercel ins
 
 ## Bonus features
 
-- **Data mining assistant** answers natural-language questions with links to the project tables or the released classifier's evaluation. It runs locally in Flask using TF-IDF retrieval and needs no API key.
+- **Data mining assistant** answers natural-language questions with links to the project tables or classifier evaluation. Purchase counts for a named month come from the monthly table. Other supported questions use TF-IDF retrieval. The Flask assistant needs no API key.
 - **What-if simulator** compares two purchase estimates from the same fitted classifier. Choose an example scenario or enter your own session in the main form and select **Use in what-if**.
 
 The [demo notes](report/member6_report_section.md#bonus-demonstration) contain verified assistant answers and three model scenarios.
