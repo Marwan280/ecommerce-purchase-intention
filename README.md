@@ -32,11 +32,18 @@ Choose **Load example** to fill in the same 16-field session that Members 4, 5, 
 
 Run `python -m notebook` from the same environment to open notebooks. Vercel installs the app dependencies from `requirements.txt`.
 
+## Bonus features
+
+- **Data mining assistant** answers natural-language questions with links to the project tables or classifier evaluation. Purchase counts for a named month come from the monthly table. Other supported questions use TF-IDF retrieval. The Flask assistant needs no API key.
+- **What-if simulator** compares two purchase estimates from the same fitted classifier. Choose an example scenario or enter your own session in the main form and select **Use in what-if**.
+
+The [demo notes](report/member6_report_section.md#bonus-demonstration) contain verified assistant answers and three model scenarios.
+
 ## Deploy on Vercel
 
 Connect the GitHub repository to a Vercel project, using this repository root and the Flask preset. Vercel loads the Flask application from `app/index.py` and uses Python 3.12. Push a feature branch and open a pull request to verify the Preview. Set the production branch to `main` so each merge to `main` deploys the reviewed revision. Check the page, stylesheet, and form submission on the Preview before merging. [Vercel Flask setup](https://vercel.com/docs/frameworks/backend/flask).
 
-[Current Vercel deployment](https://ecommerce-purchase-intention.vercel.app) is built from the production branch. After deploying the scoring release, open **Load example**, submit the form and check that it shows a 6.5% purchase probability and the Engaged Browsers & Buyers segment. Verify public access from a signed-out browser before the demo. [Artifact handoff](artifacts/README.md).
+[Current Vercel deployment](https://ecommerce-purchase-intention.vercel.app) is built from the production branch. After deploying the scoring release, open **Load example**, submit the form and check that it shows a 6.5% purchase probability and the Engaged Browsers & Buyers segment. On the bonus Preview, submit an assistant question, open its evidence link, and compare a what-if scenario. Verify public access from a signed-out browser before the demo. [Artifact handoff](artifacts/README.md).
 
 ## Dataset setup
 

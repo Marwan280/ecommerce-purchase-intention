@@ -1,0 +1,94 @@
+{% extends "bonus_layout.html" %}
+{% block title %}What-If Analysis{% endblock %}
+{% block content %}
+  <header class="page-heading">
+    <h1>What-if analysis</h1>
+    <p>Change six session inputs and compare the purchase probabilities from the fitted classifier.</p>
+  </header>
+
+  <nav class="scenario-links" aria-label="Example scenarios">
+    <span>Start with the example session</span>
+    {% for key, (label, _) in scenarios.items() %}
+      <a class="secondary-button" href="{{ url_for('what_if', scenario=key) }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+
+  <div class="workspace">
+    <form method="post" class="card" action="{{ url_for('what_if') }}#comparison">
+      <header class="card-heading"><h2>Modified session</h2></header>
+      <div class="form-body">
+        {% for name, value in original.items() %}
+          <input type="hidden" name="original.{{ name }}" value="{{ value }}">
+        {% endfor %}
+        <p class="result-note" id="comparison-hint">Durations are in seconds. Enter rates as decimals between 0 and 1. The other session inputs keep their original values.</p>
+        <div class="fields">
+          {% for name in fields %}
+            {% set value = values[name] %}
+            {% set options = choices.get(name) %}
+            <div class="field">
+              <label for="{{ name }}">{{ labels[name] }}</label>
+              {% if options %}
+                <select id="{{ name }}" name="{{ name }}" aria-describedby="{{ name }}-original" required>
+                  <option value="" disabled{% if value not in options %} selected{% endif %}>Select {{ labels[name] | lower }}</option>
+                  {% for key, label in options.items() %}
+                    <option value="{{ key }}"{% if key == value %} selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+              {% else %}
+                <input id="{{ name }}" name="{{ name }}" type="number"
+                       value="{{ value }}" min="0" step="{{ '1' if name in integer_columns else 'any' }}"
+                       {% if name in rate_columns %}max="1"{% endif %} required
+                       aria-describedby="{{ name }}-original comparison-hint">
+              {% endif %}
+              <p class="field-origin" id="{{ name }}-original">Original {{ options[original[name]] if options else original[name] }}</p>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+      <footer class="form-actions">
+        <a class="reset" href="{{ url_for('index') }}">Choose another session</a>
+        <button type="submit"{% if not model_available %} disabled{% endif %}>Compare probabilities</button>
+      </footer>
+    </form>
+
+    <section class="card" id="comparison" aria-labelledby="comparison-title" tabindex="-1">
+      <header class="card-heading"><h2 id="comparison-title">Purchase probability comparison</h2></header>
+      <div class="results-body">
+        {% if error %}
+          <p class="feedback feedback-error" role="alert">{{ error }}</p>
+        {% endif %}
+        {% if result %}
+          {% set change = result.probability_change * 100 %}
+          <dl class="comparison-chart">
+            {% for label, probability in (("Original", result.original_probability), ("Modified", result.modified_probability)) %}
+              <div>
+                <dt>{{ label }}</dt>
+                <dd>{{ "%.2f"|format(probability * 100) }}%</dd>
+                <dd class="bar-track" aria-hidden="true">
+                  <span class="bar-fill" style="width: {{ probability * 100 }}%"></span>
+                </dd>
+              </div>
+            {% endfor %}
+          </dl>
+          <p class="comparison-scale" aria-hidden="true"><span>0%</span><span>100%</span></p>
+          <p class="feedback" role="status">
+            <strong>
+              {% if change == 0 %}
+                No change in the model estimate.
+              {% elif change | abs < 0.005 %}
+                {{ 'Increase' if change > 0 else 'Decrease' }} of less than 0.01 percentage points.
+              {% else %}
+                {{ "%+.2f"|format(change) }} percentage points
+              {% endif %}
+            </strong>
+          </p>
+        {% elif not model_available %}
+          <p class="result-note">The fitted purchase model is currently unavailable.</p>
+        {% elif not error %}
+          <p class="result-note">Edit the session or load an example scenario, then compare the scores.</p>
+        {% endif %}
+        <p class="result-note">These are model estimates. Changing an input here does not establish a causal effect on purchases.</p>
+      </div>
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} | Commerce Analytics</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='site.css') }}">
+</head>
+<body>
+  <header class="app-bar">
+    <div class="shell app-bar-inner">
+      <a class="brand" href="{{ url_for('index') }}">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span>Commerce Analytics</span>
+      </a>
+    </div>
+  </header>
+  <main class="shell">
+    <nav class="tool-nav" aria-label="Analysis tools">
+      <a href="{{ url_for('index') }}">Purchase prediction</a>
+      <a href="{{ url_for('assistant') }}"{% if request.endpoint == 'assistant' %} aria-current="page"{% endif %}>Assistant</a>
+      <a href="{{ url_for('what_if') }}"{% if request.endpoint == 'what_if' %} aria-current="page"{% endif %}>What-if</a>
+    </nav>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

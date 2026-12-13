@@ -4,11 +4,15 @@ import json
 import pickle
 from pathlib import Path
 
-from flask import Flask, render_template, request
+from flask import Flask, abort, render_template, request, send_file
 from werkzeug.datastructures import MultiDict
 
 from app.scoring import open_scoring_model, scoring_artifact
-from src.config import load_config
+from src.bonus.assistant import (
+    EXAMPLE_QUESTIONS, MAX_QUESTION_LENGTH, SOURCES, answer_question, load_evidence,
+)
+from src.bonus.what_if import compare_sessions
+from src.config import load_config, repo_path
 from src.data import (
     CATEGORY_CODES, CHOICES, COUNTS, MAX_SESSION_NUMBER, RATES, SESSION_COLUMNS, SessionFieldError,
     session_frame,
@@ -61,6 +65,20 @@ INTEGER_COLUMNS = COUNTS + CATEGORY_CODES
 SCORERS = {
     "probability": ("purchase_pipeline", predict_purchase),
     "segment": ("segment_pipeline", assign_segment),
+}
+SCORING_ERRORS = (
+    OSError, pickle.UnpicklingError, EOFError, ImportError, AttributeError,
+    KeyError, OverflowError, TypeError, ValueError,
+)
+WHAT_IF_FIELDS = (
+    "ProductRelated", "ProductRelated_Duration", "BounceRates", "ExitRates", "VisitorType", "Weekend",
+)
+SCENARIOS = {
+    "product-browsing": (
+        "More product browsing", {"ProductRelated": "30", "ProductRelated_Duration": "900"},
+    ),
+    "lower-exits": ("Lower bounce and exit rates", {"BounceRates": "0.005", "ExitRates": "0.015"}),
+    "new-visitor": ("New visitor", {"VisitorType": "New_Visitor"}),
 }
 
 
@@ -167,10 +185,7 @@ def index():
                             segment_profile = profiles[str(value)]
                             segment_profiles = sorted(profiles.values(), key=lambda row: row["cluster"])
                         results[name] = value
-                except (
-                    OSError, pickle.UnpicklingError, EOFError, ImportError,
-                    AttributeError, KeyError, OverflowError, TypeError, ValueError,
-                ):
+                except SCORING_ERRORS:
                     app.logger.exception("%s pipeline could not score the session", name)
                     model_errors.add(name)
             if model_errors and not results:
@@ -197,4 +212,97 @@ def index():
         activity=activity,
         field_error=field_error,
         form_error=form_error,
+    ), status
+
+
+@app.route("/assistant", methods=["GET", "POST"])
+def assistant():
+    question = ""
+    answer = None
+    question_error = None
+    if request.method == "POST":
+        questions = request.form.getlist("question")
+        if len(questions) != 1 or not questions[0].strip():
+            question_error = "Enter one question about the project."
+        elif len(questions[0]) > MAX_QUESTION_LENGTH:
+            question_error = f"Use {MAX_QUESTION_LENGTH} characters or fewer."
+        else:
+            question = questions[0].strip()
+            answer = answer_question(question, load_evidence())
+
+    return render_template(
+        "assistant.html", question=question, answer=answer, question_error=question_error,
+        examples=EXAMPLE_QUESTIONS, max_length=MAX_QUESTION_LENGTH, sources=SOURCES,
+    ), 400 if question_error else 200
+
+
+@app.get("/assistant/evidence/<source_id>")
+def assistant_evidence(source_id):
+    if source_id not in SOURCES:
+        abort(404)
+    path = repo_path(SOURCES[source_id][1])
+    if not path.is_file():
+        abort(404)
+    return send_file(path, mimetype="text/plain; charset=utf-8")
+
+
+@app.route("/what-if", methods=["GET", "POST"])
+def what_if():
+    model_path = scoring_artifact(load_config()["artifacts"]["purchase_pipeline"])
+    model_available = model_path.is_file()
+    original = example_form_values()
+    values = {column: original[column] for column in WHAT_IF_FIELDS}
+    result = None
+    error = None
+    status = 200
+
+    if request.method == "GET":
+        scenario = SCENARIOS.get(request.args.get("scenario"))
+        if scenario:
+            values.update(scenario[1])
+    else:
+        form = request.form
+        submitted_original = MultiDict(
+            (field.removeprefix("original."), value)
+            for field, value in form.items(multi=True) if field.startswith("original.")
+        )
+        try:
+            if submitted_original:
+                unexpected = set(form) - {f"original.{field}" for field in submitted_original} - set(WHAT_IF_FIELDS)
+                if unexpected:
+                    raise ValueError("The comparison contains unexpected fields.")
+                original_session = parse_session(submitted_original)
+                original = submitted_original.to_dict()
+                values = {column: form.get(column, "") for column in WHAT_IF_FIELDS}
+                modified = submitted_original.copy()
+                for column in WHAT_IF_FIELDS:
+                    modified.setlist(column, form.getlist(column))
+                modified_session = parse_session(modified)
+
+                if model_available:
+                    try:
+                        pipeline, _ = open_scoring_model("probability", model_path)
+                        result = compare_sessions(pipeline, original_session, modified_session)
+                    except SCORING_ERRORS:
+                        app.logger.exception("Purchase pipeline could not compare the sessions")
+                        error = "The purchase model could not score this comparison."
+                        status = 503
+                else:
+                    status = 503
+            else:
+                parse_session(form)
+                original = form.to_dict()
+                values = {column: original[column] for column in WHAT_IF_FIELDS}
+        except SessionFieldError as exc:
+            error = f"The {FIELD_LABELS[exc.column].lower()} field {exc.detail}"
+            status = 400
+        except ValueError as exc:
+            error = str(exc)
+            status = 400
+
+    return render_template(
+        "what_if.html", original=original, values=values, result=result, error=error,
+        model_available=model_available, fields=WHAT_IF_FIELDS, labels=FIELD_LABELS,
+        choices=FORM_CHOICES, integer_columns=INTEGER_COLUMNS, rate_columns=RATES,
+        scenarios=SCENARIOS,
     ), status

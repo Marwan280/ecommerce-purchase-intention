@@ -1,0 +1,49 @@
+{% extends "bonus_layout.html" %}
+{% block title %}Smart Data Mining Assistant{% endblock %}
+{% block content %}
+  <header class="page-heading">
+    <h1>Smart Data Mining Assistant</h1>
+    <p>Ask about purchase patterns, visitor behavior, or the classifier evaluation.</p>
+  </header>
+
+  <div class="workspace">
+    <section class="card">
+      <form method="post" action="{{ url_for('assistant') }}">
+        <div class="form-body">
+          <label for="question">Your question</label>
+          <input id="question" name="question" type="text" value="{{ question }}"
+                 maxlength="{{ max_length }}" required
+                 {% if question_error %}aria-invalid="true" aria-describedby="question-error"{% endif %}>
+          {% if question_error %}
+            <p id="question-error" class="field-error" role="alert">{{ question_error }}</p>
+          {% endif %}
+        </div>
+        <footer class="form-actions"><button type="submit">Ask question</button></footer>
+      </form>
+
+      {% if answer %}
+        <section class="answer-body" aria-labelledby="answer-title">
+          <h2 id="answer-title">Answer</h2>
+          <p>{{ answer.text }}</p>
+          {% if answer.evidence_ids %}
+            <p class="result-note">
+              Evidence
+              {% for id in answer.evidence_ids %}
+                <a href="{{ url_for('assistant_evidence', source_id=id) }}">{{ sources[id][0] }}</a>
+              {% endfor %}
+            </p>
+          {% endif %}
+        </section>
+      {% endif %}
+    </section>
+
+    <aside class="card">
+      <header class="card-heading"><h2>Example questions</h2></header>
+      <form class="results-body example-questions" method="post" action="{{ url_for('assistant') }}">
+        {% for example in examples %}
+          <button class="secondary-button" type="submit" name="question" value="{{ example }}">{{ example }}</button>
+        {% endfor %}
+      </form>
+    </aside>
+  </div>
+{% endblock %}
