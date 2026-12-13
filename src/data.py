@@ -19,6 +19,8 @@ CHOICES = {
     "VisitorType": ("Returning_Visitor", "New_Visitor", "Other"),
 }
 PAGE_VALUE = "PageValues"
+# Keep raw counts and durations within the browser's safe-integer range.
+MAX_SESSION_NUMBER = 2**53 - 1
 SESSION_COLUMNS = (
     "Administrative", "Administrative_Duration",
     "Informational", "Informational_Duration",
@@ -94,10 +96,16 @@ def session_frame(session: Mapping[str, object]) -> pd.DataFrame:
         minimum = int(column in CATEGORY_CODES)
         if isinstance(value, bool) or not isinstance(value, Integral) or value < minimum:
             raise SessionFieldError(column, f"must be an integer of at least {minimum}.")
+        if value > MAX_SESSION_NUMBER:
+            raise SessionFieldError(column, "is too large.")
 
     for column in DURATIONS + RATES:
         value = session[column]
-        if isinstance(value, bool) or not isinstance(value, Real) or not isfinite(value) or value < 0:
+        if isinstance(value, bool) or not isinstance(value, Real) or value < 0:
+            raise SessionFieldError(column, "must be a finite, nonnegative number.")
+        if value > MAX_SESSION_NUMBER:
+            raise SessionFieldError(column, "is too large.")
+        if not isfinite(value):
             raise SessionFieldError(column, "must be a finite, nonnegative number.")
         if column in RATES and value > 1:
             raise SessionFieldError(column, "must be between 0 and 1.")

@@ -14,7 +14,8 @@ from src.bonus.assistant import (
 from src.bonus.what_if import compare_sessions
 from src.config import load_config, repo_path
 from src.data import (
-    CATEGORY_CODES, CHOICES, COUNTS, RATES, SESSION_COLUMNS, SessionFieldError, session_frame,
+    CATEGORY_CODES, CHOICES, COUNTS, MAX_SESSION_NUMBER, RATES, SESSION_COLUMNS, SessionFieldError,
+    session_frame,
 )
 from src.predict import predict_purchase
 from src.segmentation import assign_segment
@@ -198,6 +199,7 @@ def index():
         integer_columns=INTEGER_COLUMNS,
         category_codes=CATEGORY_CODES,
         rate_columns=RATES,
+        max_session_number=MAX_SESSION_NUMBER,
         values=values,
         sample=sample,
         available=available,
