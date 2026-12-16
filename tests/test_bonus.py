@@ -23,6 +23,12 @@ class BonusTests(unittest.TestCase):
             ("Do new or returning visitors buy more often?", "visitor", ("24.91%", "13.93%")),
             ("How does product browsing differ between buyers and non-buyers?", "activity", ("29 product pages", "1,109.91", "16 pages", "510.19")),
             ("Which classifier was selected and how did it perform?", "model", ("Random Forest", "0.7689", "0.3738")),
+            ("How many sessions made a purchase in Q4?", "month", ("Q4 recorded 1,091", "5,274", "20.69%", "October, November, December")),
+            ("What was the conversion rate in the first quarter?", "month", ("Q1 recorded 195", "2,091", "February, March")),
+            ("What was the conversion rate in November?", "month", ("November recorded 760", "25.35%")),
+            ("How many purchases during the month of November?", "month", ("November recorded 760",)),
+            ("How many sessions resulted in a purchase?", "dataset", ("1,908", "15.47%")),
+            ("May I know the overall conversion rate?", "dataset", ("1,908", "15.47%")),
         )
         for question, source_id, expected in examples:
             with self.subTest(question=question):
@@ -58,6 +64,14 @@ class BonusTests(unittest.TestCase):
             "What was the weather in November?",
             "How many purchases in January?",
             "How many purchases in November 2020?",
+            "How many sessions made a purchase in 2020?",
+            "How many purchases in Q4 2020?",
+            "How many purchases were recorded last quarter?",
+            "How many purchases in Q5?",
+            "How many purchases in Q4 by returning visitors?",
+            "How many sessions made a purchase on weekends?",
+            "How many weekday sessions made a purchase?",
+            "How many mobile sessions made a purchase?",
             "How many purchases in November and February?",
             "How many purchases did returning visitors make in February?",
             "How many purchases were made in November by returning visitors?",
@@ -72,6 +86,12 @@ class BonusTests(unittest.TestCase):
             self.assertEqual(page.status_code, 200)
             self.assertNotIn(b'href="/assistant/evidence/', page.data)
             self.assertIn(b"enough project evidence", page.data)
+        for question in ("How many sessions made a purchase in 2020?", "How many purchases in Q4 2020?"):
+            with self.subTest(question=question):
+                response = self.client.post("/assistant", data={"question": question})
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(b"enough project evidence", response.data)
+                self.assertNotIn(b"1,908", response.data)
         self.assertEqual(self.client.get("/assistant/evidence/unknown").status_code, 404)
         self.assertEqual(self.client.post("/assistant", data={"question": ""}).status_code, 400)
 

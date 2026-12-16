@@ -39,10 +39,11 @@ EXAMPLE_QUESTIONS = (
     "Do new or returning visitors buy more often?",
     "How does product browsing differ between buyers and non-buyers?",
     "Which classifier was selected and how did it perform?",
+    "How many purchases were made in Q4?",
 )
 FALLBACK = AssistantAnswer(
     "I don't have enough project evidence to answer that question. "
-    "Try asking about overall conversion, visitor types, monthly conversion, product browsing, "
+    "Try asking about overall conversion, visitor types, monthly or quarterly conversion, product browsing, "
     "bounce and exit rates, classifier performance, or an experiment to test.", (),
 )
 
@@ -51,7 +52,7 @@ TOPICS = {
     "dataset": (
         r"\b(overall|dataset|data set|how many|total|class imbalance|base rate)\b",
         (EXAMPLE_QUESTIONS[0], "how many sessions made a purchase", "how big is the dataset",
-         "what is the dataset size", "how imbalanced are the purchase classes",
+         "how many sessions resulted in a purchase", "what is the dataset size", "how imbalanced are the purchase classes",
          "what share of sessions ended in a purchase", "what percentage of sessions converted",
          "how many records are in the dataset", "how many transactions were purchases"),
     ),
@@ -100,16 +101,27 @@ MONTH_NAMES = (
 MONTH_ALIASES = {
     alias: month for month in MONTH_NAMES for alias in (month, month[:3])
 }
-MONTH_MENTION = re.compile(r"\b(?:" + "|".join(MONTH_ALIASES) + r")\b")
-MONTH_PURCHASE_QUESTION = re.compile(
+QUARTER_ALIASES = {
+    alias: number
+    for number, word in enumerate(("first", "second", "third", "fourth"), start=1)
+    for alias in (f"q{number}", f"q {number}", f"quarter {number}", f"{word} quarter")
+}
+PERIOD_MENTION = re.compile(
+    r"\b(?:" + "|".join(map(re.escape, (*MONTH_ALIASES, *QUARTER_ALIASES))) + r")\b"
+)
+UNSUPPORTED_TIME = re.compile(
+    r"\b(?:last|this|next|previous|current)\s+(?:day|week|month|quarter|year)\b"
+    r"|\b(?:today|yesterday|tomorrow|year over year|by year|per year|annually)\b"
+)
+PERIOD_QUESTION = re.compile(
     r"(?:how many (?:purchases|conversions)(?: were (?:made|recorded|there)| happened| occurred|"
     r" did (?:we|the store) (?:have|record|make|get))?"
-    r"|how many sessions (?:made a purchase|ended in a purchase|converted)"
+    r"|how many sessions (?:made a purchase|ended in a purchase|converted|were recorded|were there)"
     r"|how many sessions (?:made|ended with) purchases"
-    r"|(?:what (?:was|is) )?(?:the )?(?:purchase|conversion) count"
-    r"|(?:what (?:was|is) )?(?:the )?(?:number|total) of purchases)"
-    r" (?:in|for|during) monthname"
-    r"|monthname (?:purchases|purchase count|conversions)"
+    r"|(?:what (?:was|is) )?(?:the )?(?:purchase count|conversion count|conversion rate)"
+    r"|(?:what (?:was|is) )?(?:the )?(?:number|total) of (?:purchases|sessions))"
+    r" (?:in|for|during) (?:the (?:month of )?)?periodname"
+    r"|periodname (?:purchases|purchase count|conversions|conversion rate)"
 )
 
 
@@ -132,14 +144,22 @@ def answer_question(question: str, evidence: Mapping[str, Evidence]) -> Assistan
     if not question.strip() or len(question) > MAX_QUESTION_LENGTH:
         return FALLBACK
 
-    normalized = _normalize(question)
-    months = MONTH_MENTION.findall(normalized)
-    if months:
-        scoped_question = MONTH_MENTION.sub("monthname", normalized)
-        # The source contains monthly aggregates, with no dates or subgroup breakdowns.
-        if len(months) != 1 or re.search(r"\d", question) or not MONTH_PURCHASE_QUESTION.fullmatch(scoped_question):
+    query = " ".join(question.lower().split())
+    query = re.sub(r"^may i(?: (?:ask|know))?\b[ ,]*", "", query)
+    periods = PERIOD_MENTION.findall(query)
+    scoped_query = PERIOD_MENTION.sub("periodname", query)
+    # The evidence contains month labels but no calendar years or dates.
+    # Preserve unsupported numbers until they can be ruled out as filters.
+    if re.search(r"\d", scoped_query) or UNSUPPORTED_TIME.search(query):
+        return FALLBACK
+
+    normalized = _normalize(scoped_query)
+    if periods:
+        if len(periods) != 1 or not PERIOD_QUESTION.fullmatch(normalized):
             return FALLBACK
-        finding = evidence.get(f"month:{MONTH_ALIASES[months[0]]}")
+        period = periods[0]
+        key = f"month:{MONTH_ALIASES[period]}" if period in MONTH_ALIASES else f"quarter:{QUARTER_ALIASES[period]}"
+        finding = evidence.get(key)
         return AssistantAnswer(finding.summary, (finding.source,)) if finding else FALLBACK
 
     candidate_topics = {topic for topic, (pattern, _) in TOPICS.items() if re.search(pattern, normalized)}
@@ -155,7 +175,10 @@ def answer_question(question: str, evidence: Mapping[str, Evidence]) -> Assistan
     if not terms or len(unrecognized) / len(terms) > 0.4:
         return FALLBACK
     # Overall figures cannot answer questions filtered by an unsupported field.
-    qualifier = re.search(r"\b(?:after|before|during|among|with(?:out)?|using|for)\b (.+)", normalized)
+    qualifier = re.search(
+        r"\b(?:after|before|during|among|with(?:out)?|using|for|in|on|from|within|between|by)\b (.+)",
+        normalized,
+    )
     if qualifier and unrecognized.intersection(analyze(qualifier[1])):
         return FALLBACK
 
@@ -168,6 +191,11 @@ def answer_question(question: str, evidence: Mapping[str, Evidence]) -> Assistan
     best = ranked[0]
     if scores[best] < 0.24 or (len(ranked) > 1 and scores[best] - scores[ranked[1]] < 0.06):
         return FALLBACK
+
+    if best == "dataset":
+        overall_context = {"a purchase", "purchase", "the dataset", "the data set", "dataset", "data set"}
+        if unrecognized or (qualifier and qualifier[1] not in overall_context):
+            return FALLBACK
 
     finding = evidence.get(best)
     return AssistantAnswer(finding.summary, (finding.source,)) if finding else FALLBACK
@@ -219,13 +247,24 @@ def _months():
             "month",
         ),
     }
-    for row in rows:
-        month = MONTH_ALIASES[row["Month"].lower()]
+    monthly_rows = {MONTH_ALIASES[row["Month"].lower()]: row for row in rows}
+    for month, row in monthly_rows.items():
         findings[f"month:{month}"] = Evidence(
             f"{month.title()} recorded {int(row['conversions']):,} purchases from "
             f"{int(row['sessions']):,} sessions ({float(row['conversion_rate_pct']):.2f}% conversion).",
             "month",
         )
+    for quarter, start in enumerate(range(0, len(MONTH_NAMES), 3), start=1):
+        covered = [month for month in MONTH_NAMES[start:start + 3] if month in monthly_rows]
+        sessions = sum(int(monthly_rows[month]["sessions"]) for month in covered)
+        if sessions:
+            purchases = sum(int(monthly_rows[month]["conversions"]) for month in covered)
+            months = ", ".join(month.title() for month in covered)
+            findings[f"quarter:{quarter}"] = Evidence(
+                f"Q{quarter} recorded {purchases:,} purchases from {sessions:,} sessions "
+                f"({purchases / sessions:.2%} conversion) across the recorded months: {months}.",
+                "month",
+            )
     return findings
 
 
